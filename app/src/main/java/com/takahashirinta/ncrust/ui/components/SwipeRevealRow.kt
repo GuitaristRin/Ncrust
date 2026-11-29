@@ -59,7 +59,7 @@ fun SwipeRevealRow(
                     .clickable(enabled = enabled) { onAction(); onOpenChange(false) },
                 contentAlignment = Alignment.Center
             ) {
-                MetroText(actionLabel, color = colors.primary, style = LocalMetroTypography.current.bodyMedium)
+                MetroText(actionLabel, color = colors.primary, style = LocalMetroTypography.current.caption)
             }
         }
         Box(

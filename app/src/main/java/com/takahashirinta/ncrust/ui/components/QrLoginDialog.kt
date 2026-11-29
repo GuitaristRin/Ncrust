@@ -164,7 +164,7 @@ fun QrLoginDialog(
             MetroText(
                 strings.qrLoginTitle,
                 color = LocalMetroColors.current.onBackground,
-                style = LocalMetroTypography.current.titleLarge.copy(fontWeight = FontWeight.Bold),
+                style = LocalMetroTypography.current.title.copy(fontWeight = FontWeight.Bold),
             )
             Spacer(Modifier.height(16.dp))
 
@@ -186,12 +186,12 @@ fun QrLoginDialog(
                     state == QrState.Loading -> MetroText(
                         strings.loading,
                         color = LocalMetroColors.current.onSurfaceVariant,
-                        style = LocalMetroTypography.current.bodyMedium,
+                        style = LocalMetroTypography.current.caption,
                     )
                     else -> MetroText(
                         hintFor(state),
                         color = LocalMetroColors.current.onSurfaceVariant,
-                        style = LocalMetroTypography.current.bodySmall.copy(textAlign = TextAlign.Center),
+                        style = LocalMetroTypography.current.label.copy(textAlign = TextAlign.Center),
                         modifier = Modifier.padding(16.dp)
                     )
                 }
@@ -202,7 +202,7 @@ fun QrLoginDialog(
                 hintFor(state),
                 color = if (state == QrState.Scanned) LocalMetroColors.current.primary
                 else LocalMetroColors.current.onSurfaceVariant,
-                style = LocalMetroTypography.current.bodySmall.copy(textAlign = TextAlign.Center),
+                style = LocalMetroTypography.current.label.copy(textAlign = TextAlign.Center),
             )
 
             Spacer(Modifier.height(24.dp))

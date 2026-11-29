@@ -440,7 +440,7 @@ fun QueueView(
                                                 imageVector = Icons.Default.DragHandle,
                                                 contentDescription = null,
                                                 tint = LocalMetroColors.current.onSurfaceVariant,
-                                                sizeDp = 20.dp
+                                                size = 20.dp
                                             )
                                         }
                                     }
@@ -455,7 +455,7 @@ fun QueueView(
                                             imageVector = Icons.Default.Close,
                                             contentDescription = null,
                                             tint = LocalMetroColors.current.onSurfaceVariant,
-                                            sizeDp = 20.dp
+                                            size = 20.dp
                                         )
                                     }
                                 }
@@ -571,7 +571,7 @@ private fun InfinityPlaceholder(text: String) {
             imageVector = Icons.Default.AllInclusive,
             contentDescription = null,
             tint = LocalMetroColors.current.primary,
-            sizeDp = 20.dp
+            size = 20.dp
         )
         Spacer(Modifier.width(8.dp))
         MetroText(text, color = LocalMetroColors.current.onSurfaceVariant, style = TextStyle(fontSize = 14.sp))

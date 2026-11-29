@@ -47,12 +47,12 @@ fun SongDetailScreen(songId: Long, onBack: () -> Unit) {
                     .padding(start = 16.dp, end = 16.dp, top = 72.dp, bottom = 16.dp)
             ) {
                 songDetail?.let { song ->
-                    MetroText(song.name, color = LocalMetroColors.current.onBackground, style = LocalMetroTypography.current.headlineMedium)
+                    MetroText(song.name, color = LocalMetroColors.current.onBackground, style = LocalMetroTypography.current.title)
                     Spacer(modifier = Modifier.height(8.dp))
                     MetroText(
                         song.artists.joinToString("/") { it.name },
                         color = Color(0xFF1DB954),
-                        style = LocalMetroTypography.current.titleMedium
+                        style = LocalMetroTypography.current.bodyStrong
                     )
                     Spacer(modifier = Modifier.height(4.dp))
                     MetroText(song.album.name ?: strings.unknownAlbum, color = LocalMetroColors.current.onSurfaceVariant)
@@ -62,11 +62,11 @@ fun SongDetailScreen(songId: Long, onBack: () -> Unit) {
                 }
 
                 Spacer(modifier = Modifier.height(24.dp))
-                MetroText(strings.lyricsLabel, color = LocalMetroColors.current.onBackground, style = LocalMetroTypography.current.titleLarge)
+                MetroText(strings.lyricsLabel, color = LocalMetroColors.current.onBackground, style = LocalMetroTypography.current.title)
                 Spacer(modifier = Modifier.height(8.dp))
 
                 lyric?.let { lrc ->
-                    MetroText(lrc, color = LocalMetroColors.current.onBackground, style = LocalMetroTypography.current.bodyMedium)
+                    MetroText(lrc, color = LocalMetroColors.current.onBackground, style = LocalMetroTypography.current.caption)
                 } ?: MetroText(strings.noLyrics, color = LocalMetroColors.current.onSurfaceVariant)
             }
         }

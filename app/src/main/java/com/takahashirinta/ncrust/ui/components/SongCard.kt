@@ -94,7 +94,7 @@ fun SongCard(
                     MetroText(
                         song.name,
                         color = if (isCurrentPlaying) LocalMetroColors.current.primary else LocalMetroColors.current.onBackground,
-                        style = LocalMetroTypography.current.bodyLarge,
+                        style = LocalMetroTypography.current.body,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
@@ -105,7 +105,7 @@ fun SongCard(
                             if (durationStr.isNotEmpty()) append("  $durationStr")
                         },
                         color = LocalMetroColors.current.onSurfaceVariant,
-                        style = LocalMetroTypography.current.bodySmall,
+                        style = LocalMetroTypography.current.label,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
@@ -157,14 +157,14 @@ fun SongCard(
                 MetroText(
                     song.name,
                     color = LocalMetroColors.current.onBackground,
-                    style = LocalMetroTypography.current.bodyMedium,
+                    style = LocalMetroTypography.current.caption,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
                 MetroText(
                     "$artistStr · $albumName",
                     color = LocalMetroColors.current.onSurfaceVariant,
-                    style = LocalMetroTypography.current.bodySmall,
+                    style = LocalMetroTypography.current.label,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
@@ -194,7 +194,7 @@ fun PlayAllButton(
             imageVector = Icons.Default.PlayArrow,
             contentDescription = LocalStrings.current.playAllButton,
             tint = Color.Black,
-            sizeDp = size * 0.55f
+            size = size * 0.55f
         )
     }
 }

@@ -293,9 +293,9 @@ fun LibraryScreen(
                 Spacer(Modifier.height(4.dp))
             }
             MetroTabRow(
-                selectedTabIndex = selectedCategory,
+                selectedIndex = selectedCategory,
                 items = categories.map { MetroTabItem(it) },
-                onTabSelected = { index -> selectedCategory = index }
+                onSelect = { index -> selectedCategory = index }
             )
 
             // Tab 切换用 AnimatedContent 做方向感知的横向滑入。
@@ -339,7 +339,7 @@ fun LibraryScreen(
                         val playAllCount = if (likedIdCount > 0) likedIdCount else savedSongs.size
                         if (savedSongs.isEmpty() && likedIdCount == 0) {
                             Box(modifier = Modifier.fillMaxSize().weight(1f), contentAlignment = Alignment.Center) {
-                                MetroText(strings.noSavedSongs, color = LocalMetroColors.current.onSurfaceVariant, style = LocalMetroTypography.current.bodyLarge)
+                                MetroText(strings.noSavedSongs, color = LocalMetroColors.current.onSurfaceVariant, style = LocalMetroTypography.current.body)
                             }
                         } else {
                             LibraryPlayAllRow(
@@ -401,7 +401,7 @@ fun LibraryScreen(
                 1 -> {
                     if (savedAlbums.isEmpty()) {
                         Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                            MetroText(strings.noSavedAlbums, color = LocalMetroColors.current.onSurfaceVariant, style = LocalMetroTypography.current.bodyLarge)
+                            MetroText(strings.noSavedAlbums, color = LocalMetroColors.current.onSurfaceVariant, style = LocalMetroTypography.current.body)
                         }
                     } else {
                         // 自适应栅格：列数随内容栏宽度变化（宽屏多列），取代写死的 2 列。
@@ -511,19 +511,19 @@ private fun LibraryPlayAllRow(
             MetroText(
                 strings.playAllButton,
                 color = LocalMetroColors.current.onBackground,
-                style = LocalMetroTypography.current.bodyLarge
+                style = LocalMetroTypography.current.body
             )
             MetroText(
                 if (isLoading) loadingLabel else strings.songCountFormat(songCount),
                 color = LocalMetroColors.current.onSurfaceVariant,
-                style = LocalMetroTypography.current.bodySmall
+                style = LocalMetroTypography.current.label
             )
         }
         if (isLoading) {
             MetroProgressIndicator(
                 color = LocalMetroColors.current.primary,
-                sizeDp = 18.dp,
-                strokeDp = 2.dp
+                size = 18.dp,
+                strokeWidth = 2.dp
             )
         }
     }
@@ -545,7 +545,7 @@ private fun PendingSyncNotice(
         MetroText(
             message,
             color = LocalMetroColors.current.onSurfaceVariant,
-            style = LocalMetroTypography.current.bodySmall,
+            style = LocalMetroTypography.current.label,
             modifier = Modifier.weight(1f)
         )
         Box(
@@ -556,7 +556,7 @@ private fun PendingSyncNotice(
             MetroText(
                 retryLabel,
                 color = LocalMetroColors.current.primary,
-                style = LocalMetroTypography.current.bodyMedium
+                style = LocalMetroTypography.current.caption
             )
         }
     }
@@ -584,8 +584,8 @@ fun LibraryAlbumGridItem(
             )
         }
         Spacer(Modifier.height(6.dp))
-        MetroText(album.name, color = LocalMetroColors.current.onBackground, style = LocalMetroTypography.current.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(horizontal = 6.dp))
-        MetroText(strings.albumArtistAndCount(album.artist, album.songCount), color = LocalMetroColors.current.onSurfaceVariant, style = LocalMetroTypography.current.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(horizontal = 6.dp))
+        MetroText(album.name, color = LocalMetroColors.current.onBackground, style = LocalMetroTypography.current.caption, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(horizontal = 6.dp))
+        MetroText(strings.albumArtistAndCount(album.artist, album.songCount), color = LocalMetroColors.current.onSurfaceVariant, style = LocalMetroTypography.current.label, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(horizontal = 6.dp))
         Spacer(Modifier.height(6.dp))
     }
 }

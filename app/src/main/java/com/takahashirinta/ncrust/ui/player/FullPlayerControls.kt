@@ -126,7 +126,7 @@ fun FullPlayerControls(
                             contentDescription = strings.lyricsButton,
                             tint = if (lyricsUnavailable) LocalMetroColors.current.onSurfaceVariant.copy(alpha = 0.5f)
                             else if (showLyrics) LocalMetroColors.current.primary else LocalMetroColors.current.onBackground,
-                            sizeDp = 24.dp
+                            size = 24.dp
                         )
                     }
                     Box(
@@ -142,7 +142,7 @@ fun FullPlayerControls(
                             imageVector = Icons.AutoMirrored.Filled.PlaylistPlay,
                             contentDescription = strings.queueButton,
                             tint = if (showQueue) LocalMetroColors.current.primary else LocalMetroColors.current.onBackground,
-                            sizeDp = 24.dp
+                            size = 24.dp
                         )
                     }
                     Box(
@@ -158,7 +158,7 @@ fun FullPlayerControls(
                             imageVector = if (isInLibrary) Icons.Default.Check else Icons.Default.Add,
                             contentDescription = strings.addToLibraryButton,
                             tint = if (isInLibrary) LocalMetroColors.current.primary else LocalMetroColors.current.onBackground,
-                            sizeDp = 24.dp
+                            size = 24.dp
                         )
                     }
                 }
@@ -179,7 +179,7 @@ fun FullPlayerControls(
                             imageVector = Icons.Default.SkipPrevious,
                             contentDescription = strings.prevButton,
                             tint = if (previousEnabled) LocalMetroColors.current.onBackground else LocalMetroColors.current.onSurfaceVariant.copy(alpha = 0.5f),
-                            sizeDp = 28.dp
+                            size = 28.dp
                         )
                     }
                     Box(
@@ -195,7 +195,7 @@ fun FullPlayerControls(
                             imageVector = if (isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow,
                             contentDescription = if (isPlaying) strings.pauseButton else strings.playButton,
                             tint = LocalMetroColors.current.onBackground,
-                            sizeDp = 36.dp
+                            size = 36.dp
                         )
                     }
                     Box(
@@ -211,7 +211,7 @@ fun FullPlayerControls(
                             imageVector = Icons.Default.SkipNext,
                             contentDescription = strings.nextButton,
                             tint = LocalMetroColors.current.onBackground,
-                            sizeDp = 28.dp
+                            size = 28.dp
                         )
                     }
                 }
@@ -326,7 +326,7 @@ fun FullPlayerControls(
                     imageVector = Icons.Default.SkipPrevious,
                     contentDescription = strings.prevButton,
                     tint = if (previousEnabled) LocalMetroColors.current.onBackground else LocalMetroColors.current.onSurfaceVariant.copy(alpha = 0.5f),
-                    sizeDp = sideIcon
+                    size = sideIcon
                 )
             }
             Spacer(Modifier.width(sideGap))
@@ -343,7 +343,7 @@ fun FullPlayerControls(
                     imageVector = if (isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow,
                     contentDescription = if (isPlaying) strings.pauseButton else strings.playButton,
                     tint = LocalMetroColors.current.onBackground,
-                    sizeDp = playIcon
+                    size = playIcon
                 )
             }
             Spacer(Modifier.width(sideGap))
@@ -360,7 +360,7 @@ fun FullPlayerControls(
                     imageVector = Icons.Default.SkipNext,
                     contentDescription = strings.nextButton,
                     tint = LocalMetroColors.current.onBackground,
-                    sizeDp = sideIcon
+                    size = sideIcon
                 )
             }
         }
@@ -407,7 +407,7 @@ fun PlayerPanelToggles(
                 // 无歌词/未加载时置灰, 语义是该歌不可展开歌词
                 tint = if (lyricsUnavailable) LocalMetroColors.current.onSurfaceVariant.copy(alpha = 0.5f)
                 else if (showLyrics) LocalMetroColors.current.primary else LocalMetroColors.current.onBackground,
-                sizeDp = toggleIcon
+                size = toggleIcon
             )
         }
         Box(
@@ -423,7 +423,7 @@ fun PlayerPanelToggles(
                 imageVector = Icons.AutoMirrored.Filled.PlaylistPlay,
                 contentDescription = strings.queueButton,
                 tint = if (showQueue) LocalMetroColors.current.primary else LocalMetroColors.current.onBackground,
-                sizeDp = toggleIcon
+                size = toggleIcon
             )
         }
         Box(
@@ -440,7 +440,7 @@ fun PlayerPanelToggles(
                 imageVector = if (isInLibrary) Icons.Default.Check else Icons.Default.Add,
                 contentDescription = strings.addToLibraryButton,
                 tint = if (isInLibrary) LocalMetroColors.current.primary else LocalMetroColors.current.onBackground,
-                sizeDp = toggleIcon
+                size = toggleIcon
             )
         }
     }

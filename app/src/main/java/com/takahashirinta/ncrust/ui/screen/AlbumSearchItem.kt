@@ -60,7 +60,7 @@ fun AlbumSearchItem(
             MetroText(
                 album.name,
                 color = LocalMetroColors.current.onBackground,
-                style = LocalMetroTypography.current.bodyLarge,
+                style = LocalMetroTypography.current.body,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
@@ -69,7 +69,7 @@ fun AlbumSearchItem(
                     if (publishYear.isNotEmpty()) " · $publishYear" else ""
                 }${album.company?.let { " · $it" } ?: ""}",
                 color = LocalMetroColors.current.onSurfaceVariant,
-                style = LocalMetroTypography.current.bodySmall,
+                style = LocalMetroTypography.current.label,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
@@ -78,7 +78,7 @@ fun AlbumSearchItem(
             MetroText(
                 strings.trackCount(it),
                 color = LocalMetroColors.current.onSurfaceVariant,
-                style = LocalMetroTypography.current.bodySmall
+                style = LocalMetroTypography.current.label
             )
         }
     }

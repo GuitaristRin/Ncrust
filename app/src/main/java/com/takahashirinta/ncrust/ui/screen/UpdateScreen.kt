@@ -252,7 +252,7 @@ private fun UpdateContent(info: UpdateInfo, modifier: Modifier) {
             MetroText(
                 strings.updateNoNotes,
                 color = colors.onSurfaceVariant,
-                style = LocalMetroTypography.current.bodyMedium
+                style = LocalMetroTypography.current.caption
             )
         } else {
             MarkdownText(body)
@@ -357,7 +357,7 @@ private fun UpdateActionBar(
                     )
                 } else {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        MetroProgressIndicator(sizeDp = 18.dp, strokeDp = 2.dp)
+                        MetroProgressIndicator(size = 18.dp, strokeWidth = 2.dp)
                         Spacer(Modifier.width(10.dp))
                         MetroText(
                             strings.updateDownloading,
@@ -372,7 +372,7 @@ private fun UpdateActionBar(
 
             is DownloadState.Verifying -> {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    MetroProgressIndicator(sizeDp = 18.dp, strokeDp = 2.dp)
+                    MetroProgressIndicator(size = 18.dp, strokeWidth = 2.dp)
                     Spacer(Modifier.width(10.dp))
                     MetroText(
                         strings.updateVerifying,

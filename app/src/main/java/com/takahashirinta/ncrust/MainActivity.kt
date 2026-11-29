@@ -1483,9 +1483,9 @@ fun MainScreen(
                 MetroSidebar(
                     items = navTabs.map { MetroSidebarItem(it.first, it.second) },
                     selectedIndex = selectedTab,
-                    onSelected = onNavSelected,
+                    onSelect = onNavSelected,
                     width = sidebarWidthDp,
-                    backgroundColor = Color.Transparent,
+                    containerColor = Color.Transparent,
                     modifier = Modifier.windowInsetsPadding(WindowInsets.systemBars),
                 )
             }
@@ -1688,7 +1688,7 @@ fun MainScreen(
                 // 会因缺 CompositionLocal 而 crash。
                 MetroBottomNav(
                     selectedIndex = selectedTab,
-                    onSelected = onNavSelected,
+                    onSelect = onNavSelected,
                     items = navTabs.map { MetroBottomNavItem(it.first, it.second) },
                     autoReserveBottomStack = false,
                 )

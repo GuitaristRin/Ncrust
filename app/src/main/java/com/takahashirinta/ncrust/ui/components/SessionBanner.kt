@@ -48,7 +48,7 @@ fun SessionExpiredBanner(
             Icons.Default.Warning,
             contentDescription = null,
             tint = LocalMetroColors.current.primary,
-            sizeDp = 18.dp
+            size = 18.dp
         )
         Spacer(Modifier.width(10.dp))
         // maxLines 不设 1：8 种语言的这句话长度差很大，宁可折成两行也不能被截成

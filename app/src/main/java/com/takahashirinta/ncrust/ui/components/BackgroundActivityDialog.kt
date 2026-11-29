@@ -38,13 +38,13 @@ fun BackgroundActivityDialog(
             MetroText(
                 strings.batteryTitle,
                 color = LocalMetroColors.current.onBackground,
-                style = LocalMetroTypography.current.titleLarge.copy(fontWeight = FontWeight.Bold),
+                style = LocalMetroTypography.current.title.copy(fontWeight = FontWeight.Bold),
             )
             Spacer(Modifier.height(12.dp))
             MetroText(
                 strings.batteryMessage,
                 color = LocalMetroColors.current.onSurfaceVariant,
-                style = LocalMetroTypography.current.bodyMedium,
+                style = LocalMetroTypography.current.caption,
             )
             Spacer(Modifier.height(24.dp))
 

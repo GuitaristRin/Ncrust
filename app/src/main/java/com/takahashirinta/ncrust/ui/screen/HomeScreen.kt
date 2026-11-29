@@ -246,7 +246,7 @@ fun HomeScreen(
                                             Icons.Default.Refresh,
                                             contentDescription = strings.refreshLabel,
                                             tint = LocalMetroColors.current.onSurfaceVariant,
-                                            sizeDp = 22.dp
+                                            size = 22.dp
                                         )
                                     }
                                 }
@@ -258,7 +258,7 @@ fun HomeScreen(
                                 MetroText(
                                     strings.dailySongsLoginHint,
                                     color = LocalMetroColors.current.onSurfaceVariant,
-                                    style = LocalMetroTypography.current.bodySmall,
+                                    style = LocalMetroTypography.current.label,
                                     modifier = Modifier.padding(start = 16.dp)
                                 )
                             }
@@ -372,7 +372,7 @@ private fun SectionHeader(
                     Icons.Default.PlayArrow,
                     contentDescription = LocalStrings.current.playAllButton,
                     tint = LocalMetroColors.current.primary,
-                    sizeDp = 28.dp,
+                    size = 28.dp,
                 )
             }
         }

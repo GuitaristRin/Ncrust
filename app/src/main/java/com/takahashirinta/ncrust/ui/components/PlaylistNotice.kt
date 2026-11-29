@@ -106,15 +106,15 @@ fun PlaylistNoticeBar(
         verticalAlignment = Alignment.CenterVertically
     ) {
         if (busy) {
-            MetroProgressIndicator(color = colors.background, sizeDp = 16.dp, strokeDp = 2.dp)
+            MetroProgressIndicator(color = colors.background, size = 16.dp, strokeWidth = 2.dp)
             Spacer(Modifier.width(12.dp))
         }
         MetroText(text, color = colors.background, maxLines = 2, overflow = TextOverflow.Ellipsis,
-            style = LocalMetroTypography.current.bodyMedium, modifier = Modifier.weight(1f).padding(vertical = 12.dp))
+            style = LocalMetroTypography.current.caption, modifier = Modifier.weight(1f).padding(vertical = 12.dp))
         if (actionLabel != null) {
             Box(Modifier.clickable(role = Role.Button, onClick = onAction).padding(horizontal = 12.dp, vertical = 12.dp)) {
                 MetroText(actionLabel, color = colors.background,
-                    style = LocalMetroTypography.current.bodyMedium.copy(fontWeight = FontWeight.SemiBold))
+                    style = LocalMetroTypography.current.caption.copy(fontWeight = FontWeight.SemiBold))
             }
         } else Spacer(Modifier.width(12.dp))
     }

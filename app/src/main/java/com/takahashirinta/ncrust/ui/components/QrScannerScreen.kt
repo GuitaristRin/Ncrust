@@ -248,7 +248,7 @@ fun QrAuthorizeScreen(
                 Icons.Default.Close,
                 contentDescription = strings.close,
                 tint = Color.White,
-                sizeDp = 26.dp,
+                size = 26.dp,
                 modifier = Modifier
                     .align(Alignment.TopEnd)
                     .statusBarsPadding()

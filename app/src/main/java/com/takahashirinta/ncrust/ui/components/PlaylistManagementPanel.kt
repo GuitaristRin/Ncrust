@@ -202,7 +202,7 @@ private fun PickerRow(title: String, subtitle: String?, enabled: Boolean, onClic
         leading()
         Spacer(Modifier.width(14.dp))
         Column(Modifier.weight(1f)) {
-            MetroText(title, style = LocalMetroTypography.current.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis,
+            MetroText(title, style = LocalMetroTypography.current.body, maxLines = 1, overflow = TextOverflow.Ellipsis,
                 color = colors.onBackground)
             if (subtitle != null) MetroText(subtitle, style = LocalMetroTypography.current.caption, color = colors.onSurfaceVariant)
         }
@@ -242,7 +242,7 @@ private fun PlaylistPageBody(
             state.loading -> Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) { MetroProgressIndicator() }
             state.result != null -> PlaylistResultBody(state, onFinish, onVerify, onBackToEdit, onOpen, Modifier.weight(1f))
             state.problem != null -> Column(Modifier.weight(1f).widthIn(max = 640.dp).fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp)) {
-                MetroText(playlistProblemText(state.problem, p), style = LocalMetroTypography.current.bodyLarge)
+                MetroText(playlistProblemText(state.problem, p), style = LocalMetroTypography.current.body)
                 Spacer(Modifier.height(20.dp))
                 PlaylistButton(strings.retry, onReload)
             }
@@ -279,7 +279,7 @@ private fun PlaylistResultBody(
             result.outcome == PlaylistOutcome.FAILED -> PlaylistButton(p.backToEdit, onBackToEdit, enabled = !state.busy, modifier = Modifier.fillMaxWidth())
         }
         if (state.busy) Row(Modifier.padding(top = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-            MetroProgressIndicator(sizeDp = 18.dp, strokeDp = 2.dp); Spacer(Modifier.width(12.dp))
+            MetroProgressIndicator(size = 18.dp, strokeWidth = 2.dp); Spacer(Modifier.width(12.dp))
             MetroText(p.working, color = colors.onSurfaceVariant)
         }
         Spacer(Modifier.height(8.dp))
@@ -330,7 +330,7 @@ private fun PlaylistEditorBody(state: PlaylistPanelState, onDraft: ((PlaylistDra
                     PlaylistPanelMode.REORDER -> p.reorderHint(state.request.songIds.size)
                     PlaylistPanelMode.SUBSCRIBE, PlaylistPanelMode.UNSUBSCRIBE -> state.snapshot?.info?.name.orEmpty()
                     else -> p.removeHint(state.request.songIds.size)
-                }, style = LocalMetroTypography.current.bodyLarge)
+                }, style = LocalMetroTypography.current.body)
             }
         }
         val label = when (mode) {
@@ -353,7 +353,7 @@ private fun PlaylistEditorBody(state: PlaylistPanelState, onDraft: ((PlaylistDra
             PlaylistButton(label, { onSubmit(0) }, enabled = enabled, modifier = Modifier.fillMaxWidth())
             // 提交中在按钮上叠进度：文字保持原样，语义树里仍是同一个按钮。
             if (state.busy) MetroProgressIndicator(Modifier.align(Alignment.CenterEnd).padding(end = 16.dp),
-                color = colors.onSurfaceVariant, sizeDp = 18.dp, strokeDp = 2.dp)
+                color = colors.onSurfaceVariant, size = 18.dp, strokeWidth = 2.dp)
         }
     }
 }
@@ -394,6 +394,6 @@ fun PlaylistButton(text: String, onClick: () -> Unit, modifier: Modifier = Modif
         role = Role.Button
         selected?.let { this.selected = it }
         if (!enabled) disabled() else onClick { latestClick(); true }
-    }, enabled, containerColor,
+    }, enabled = enabled, containerColor = containerColor,
         contentColor = contentColor ?: playlistTextColor(containerColor))
 }

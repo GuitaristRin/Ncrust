@@ -64,7 +64,7 @@ fun PlaylistDetailHeader(
         if (description.isNotBlank()) {
             Spacer(Modifier.height(12.dp))
             // 长简介默认三行，点按展开；不另放「更多」按钮占位。
-            MetroText(description, style = type.bodyMedium, color = colors.onSurfaceVariant,
+            MetroText(description, style = type.caption, color = colors.onSurfaceVariant,
                 maxLines = if (expanded) Int.MAX_VALUE else 3, overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.clickable(remember { MutableInteractionSource() }, indication = null) { expanded = !expanded })
         }
@@ -86,17 +86,17 @@ fun PlaylistDetailHeader(
                     if (subscribed == true) s.playlists.subscribedLabel else s.playlists.subscribe, onToggleSubscribe,
                     Modifier.weight(1f, fill = false), enabled = !subscribing,
                     leadingIcon = if (subscribed == true) Icons.Default.LibraryAddCheck else Icons.Default.LibraryAdd,
-                    contentPadding = pad, textStyle = type.bodyMedium
+                    contentPadding = pad, textStyle = type.caption
                 )
                 // 本人歌单进「编辑曲目」；别人的歌单同一位置只做选择（把歌加进自己的歌单）。
                 if (onEditTracks != null) MetroButton(
                     if (owned) s.playlists.editTracks else s.playlists.selectTracks, onEditTracks,
                     Modifier.weight(1f, fill = false), leadingIcon = Icons.Default.Checklist,
-                    contentPadding = pad, textStyle = type.bodyMedium
+                    contentPadding = pad, textStyle = type.caption
                 )
                 if (owned) {
                     MetroButton(s.playlists.editInfo, onEdit, Modifier.weight(1f, fill = false),
-                        leadingIcon = Icons.Default.Edit, contentPadding = pad, textStyle = type.bodyMedium)
+                        leadingIcon = Icons.Default.Edit, contentPadding = pad, textStyle = type.caption)
                     Box {
                         MetroIconButton(onClick = { menu = true }) {
                             MetroIcon(Icons.Default.MoreHoriz, contentDescription = s.playlists.manage, tint = colors.onBackground)

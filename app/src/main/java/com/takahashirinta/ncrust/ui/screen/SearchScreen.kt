@@ -186,7 +186,7 @@ fun SearchScreen(
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 if (isLoading) MetroProgressIndicator(
-                                    sizeDp = 24.dp,
+                                    size = 24.dp,
                                     color = currentThemeColor,
                                 )
                                 if (query.isNotEmpty()) MetroIconButton(onClick = { viewModel.clearQuery() }) {
@@ -247,17 +247,17 @@ fun SearchScreen(
                                 menuContent = { onDismiss ->
                                     MetroDropdownMenuItem(
                                         text = strings.playButton,
-                                        textColor = LocalMetroColors.current.onBackground,
+                                        contentColor = LocalMetroColors.current.onBackground,
                                         onClick = { onDismiss(); onSongClick(song) },
                                     )
                                     MetroDropdownMenuItem(
                                         text = strings.actionInsertNext,
-                                        textColor = LocalMetroColors.current.onBackground,
+                                        contentColor = LocalMetroColors.current.onBackground,
                                         onClick = { onDismiss(); onInsertNext(song) },
                                     )
                                     MetroDropdownMenuItem(
                                         text = strings.actionAddToLibrary,
-                                        textColor = LocalMetroColors.current.onBackground,
+                                        contentColor = LocalMetroColors.current.onBackground,
                                         onClick = {
                                             onDismiss()
                                             LibraryManager.saveSong(context, song)
@@ -266,7 +266,7 @@ fun SearchScreen(
                                     )
                                     MetroDropdownMenuItem(
                                         text = strings.searchHistoryDelete,
-                                        textColor = Color.Red.copy(alpha = 0.85f),
+                                        contentColor = Color.Red.copy(alpha = 0.85f),
                                         onClick = {
                                             onDismiss()
                                             SearchHistoryManager.remove(context, SearchHistoryManager.TYPE_SONG, item.id)
@@ -296,12 +296,12 @@ fun SearchScreen(
                                 menuContent = { onDismiss ->
                                     MetroDropdownMenuItem(
                                         text = strings.albumDetailTitle,
-                                        textColor = LocalMetroColors.current.onBackground,
+                                        contentColor = LocalMetroColors.current.onBackground,
                                         onClick = { onDismiss(); onAlbumClick(item.id) },
                                     )
                                     MetroDropdownMenuItem(
                                         text = strings.searchHistoryDelete,
-                                        textColor = Color.Red.copy(alpha = 0.85f),
+                                        contentColor = Color.Red.copy(alpha = 0.85f),
                                         onClick = {
                                             onDismiss()
                                             SearchHistoryManager.remove(context, SearchHistoryManager.TYPE_ALBUM, item.id)
@@ -331,12 +331,12 @@ fun SearchScreen(
                                 menuContent = { onDismiss ->
                                     MetroDropdownMenuItem(
                                         text = strings.artistDetailTitle,
-                                        textColor = LocalMetroColors.current.onBackground,
+                                        contentColor = LocalMetroColors.current.onBackground,
                                         onClick = { dismissKeyboard(); onDismiss(); onArtistClick(item.id) },
                                     )
                                     MetroDropdownMenuItem(
                                         text = strings.searchHistoryDelete,
-                                        textColor = Color.Red.copy(alpha = 0.85f),
+                                        contentColor = Color.Red.copy(alpha = 0.85f),
                                         onClick = {
                                             onDismiss()
                                             SearchHistoryManager.remove(context, SearchHistoryManager.TYPE_ARTIST, item.id)
@@ -367,12 +367,12 @@ fun SearchScreen(
                                 menuContent = { onDismiss ->
                                     MetroDropdownMenuItem(
                                         text = strings.playlists.open,
-                                        textColor = LocalMetroColors.current.onBackground,
+                                        contentColor = LocalMetroColors.current.onBackground,
                                         onClick = { dismissKeyboard(); onDismiss(); onPlaylistClick(target) },
                                     )
                                     MetroDropdownMenuItem(
                                         text = strings.searchHistoryDelete,
-                                        textColor = Color.Red.copy(alpha = 0.85f),
+                                        contentColor = Color.Red.copy(alpha = 0.85f),
                                         onClick = {
                                             onDismiss()
                                             SearchHistoryManager.remove(context, SearchHistoryManager.TYPE_PLAYLIST, item.id)
@@ -396,14 +396,14 @@ fun SearchScreen(
                                 MetroTabRow(
                                     items = categories.map { MetroTabItem(it) },
                                     textStyle = tabStyle,
-                                    selectedTabIndex = when (currentType) {
+                                    selectedIndex = when (currentType) {
                                         1 -> 0
                                         10 -> 1
                                         100 -> 2
                                         1000 -> 3
                                         else -> 0
                                     },
-                                    onTabSelected = { index ->
+                                    onSelect = { index ->
                                         viewModel.onTypeChanged(
                                             when (index) {
                                                 0 -> 1
@@ -701,7 +701,7 @@ private fun SearchHistoryItemCard(
                 MetroText(
                     text = item.title,
                     color = LocalMetroColors.current.onBackground,
-                    style = LocalMetroTypography.current.bodyLarge,
+                    style = LocalMetroTypography.current.body,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
@@ -709,7 +709,7 @@ private fun SearchHistoryItemCard(
                     MetroText(
                         text = item.subtitle,
                         color = LocalMetroColors.current.onSurfaceVariant,
-                        style = LocalMetroTypography.current.bodySmall,
+                        style = LocalMetroTypography.current.label,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
@@ -790,13 +790,13 @@ internal fun PlaylistSearchRow(target: PlaylistMenuTarget, onClick: () -> Unit, 
         PlaylistArtwork(target.coverUrl, Modifier.size(72.dp))
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
-            MetroText(target.name, color = colors.onBackground, style = LocalMetroTypography.current.bodyLarge,
+            MetroText(target.name, color = colors.onBackground, style = LocalMetroTypography.current.body,
                 maxLines = 1, overflow = TextOverflow.Ellipsis)
             if (!target.creator.isNullOrEmpty()) MetroText(target.creator, color = colors.onSurfaceVariant,
-                style = LocalMetroTypography.current.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                style = LocalMetroTypography.current.label, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         if (target.trackCount >= 0) MetroText(strings.trackCount(target.trackCount), color = colors.onSurfaceVariant,
-            style = LocalMetroTypography.current.bodySmall)
+            style = LocalMetroTypography.current.label)
     }
 }
 

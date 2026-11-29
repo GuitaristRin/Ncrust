@@ -57,7 +57,7 @@ fun UpdateAvailableBanner(
             Icons.Default.SystemUpdate,
             contentDescription = null,
             tint = LocalMetroColors.current.primary,
-            sizeDp = 18.dp
+            size = 18.dp
         )
         Spacer(Modifier.width(10.dp))
         // 不设 maxLines=1：8 种语言的这句话长度差很大，宁可折行也不能被截成

@@ -63,7 +63,7 @@ fun ThemeColorSelector(
                             imageVector = Icons.Default.Check,
                             contentDescription = null,
                             tint = checkColor,
-                            sizeDp = 26.dp
+                            size = 26.dp
                         )
                     }
                 }

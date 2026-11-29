@@ -104,7 +104,7 @@ private fun ActionMenuSheet(
                 // 无封面时放类型图标：深色主题下次级表面与面板底色接近，空方块会被读成「缺了一块」。
                 Box(Modifier.size(112.dp).background(LocalMetroColors.current.surfaceVariant), contentAlignment = Alignment.Center) {
                     if (coverUrl.isNullOrBlank()) MetroIcon(placeholder, contentDescription = null,
-                        tint = LocalMetroColors.current.onSurfaceVariant, sizeDp = 40.dp)
+                        tint = LocalMetroColors.current.onSurfaceVariant, size = 40.dp)
                     else AsyncImage(
                         model = CoverUrls.small(coverUrl),
                         contentDescription = null,
@@ -122,7 +122,7 @@ private fun ActionMenuSheet(
                     MetroText(
                         title,
                         color = LocalMetroColors.current.onBackground,
-                        style = LocalMetroTypography.current.titleMedium.copy(fontWeight = FontWeight.SemiBold),
+                        style = LocalMetroTypography.current.bodyStrong.copy(fontWeight = FontWeight.SemiBold),
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis
                     )
@@ -131,7 +131,7 @@ private fun ActionMenuSheet(
                         MetroText(
                             subtitle,
                             color = LocalMetroColors.current.primary,
-                            style = LocalMetroTypography.current.bodyMedium,
+                            style = LocalMetroTypography.current.caption,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
@@ -141,7 +141,7 @@ private fun ActionMenuSheet(
                         MetroText(
                             caption,
                             color = LocalMetroColors.current.onSurfaceVariant,
-                            style = LocalMetroTypography.current.bodySmall,
+                            style = LocalMetroTypography.current.label,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
@@ -168,13 +168,13 @@ private fun ActionMenuSheet(
                     imageVector = action.icon,
                     contentDescription = null,
                     tint = LocalMetroColors.current.onBackground,
-                    sizeDp = 24.dp
+                    size = 24.dp
                 )
                 Spacer(Modifier.width(16.dp))
                 MetroText(
                     action.label,
                     color = LocalMetroColors.current.onBackground,
-                    style = LocalMetroTypography.current.bodyLarge
+                    style = LocalMetroTypography.current.body
                 )
             }
         }

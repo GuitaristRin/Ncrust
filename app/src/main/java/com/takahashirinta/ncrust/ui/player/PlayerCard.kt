@@ -580,7 +580,7 @@ fun PlayerCard(
                                         },
                                         contentDescription = strings.playModeButton,
                                         tint = if (playMode != QueueModes.CYCLE) LocalMetroColors.current.primary else LocalMetroColors.current.onBackground,
-                                        sizeDp = 24.dp
+                                        size = 24.dp
                                     )
                                 }
                                 MetroIconButton(onClick = onSavePlaylist) {
@@ -588,7 +588,7 @@ fun PlayerCard(
                                         imageVector = Icons.Default.Add,
                                         contentDescription = strings.saveAsPlaylist,
                                         tint = LocalMetroColors.current.onBackground,
-                                        sizeDp = 24.dp
+                                        size = 24.dp
                                     )
                                 }
                                 // 清空队列: 停播并回到暂无播放态
@@ -597,7 +597,7 @@ fun PlayerCard(
                                         imageVector = Icons.Default.DeleteSweep,
                                         contentDescription = strings.clearQueue,
                                         tint = LocalMetroColors.current.onBackground,
-                                        sizeDp = 24.dp
+                                        size = 24.dp
                                     )
                                 }
                             }
@@ -655,14 +655,14 @@ fun PlayerCard(
                                     MetroText(
                                         s.name,
                                         color = LocalMetroColors.current.onBackground,
-                                        style = LocalMetroTypography.current.titleLarge,
+                                        style = LocalMetroTypography.current.title,
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis
                                     )
                                     MetroText(
                                         s.artists?.joinToString("/") { it.name } ?: "",
                                         color = LocalMetroColors.current.primary,
-                                        style = LocalMetroTypography.current.bodyLarge,
+                                        style = LocalMetroTypography.current.body,
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis
                                     )
@@ -722,7 +722,7 @@ fun PlayerCard(
                                 MetroText(
                                     s.name,
                                     color = LocalMetroColors.current.onBackground,
-                                    style = LocalMetroTypography.current.titleMedium,
+                                    style = LocalMetroTypography.current.bodyStrong,
                                     maxLines = 1,
                                     overflow = if (visible) TextOverflow.Clip else TextOverflow.Ellipsis,
                                     modifier = if (visible) Modifier.basicMarquee(
@@ -737,7 +737,7 @@ fun PlayerCard(
                             MetroText(
                                 s.artists?.joinToString("/") { it.name } ?: "",
                                 color = LocalMetroColors.current.onSurfaceVariant,
-                                style = LocalMetroTypography.current.bodyMedium,
+                                style = LocalMetroTypography.current.caption,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )
@@ -768,14 +768,14 @@ fun PlayerCard(
                             MetroText(
                                 s.name,
                                 color = LocalMetroColors.current.onBackground,
-                                style = LocalMetroTypography.current.titleLarge,
+                                style = LocalMetroTypography.current.title,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )
                             MetroText(
                                 s.artists?.joinToString("/") { it.name } ?: "",
                                 color = LocalMetroColors.current.primary,
-                                style = LocalMetroTypography.current.bodyLarge,
+                                style = LocalMetroTypography.current.body,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )
@@ -843,14 +843,14 @@ fun PlayerCard(
                         MetroText(
                             s.name,
                             color = LocalMetroColors.current.onBackground,
-                            style = LocalMetroTypography.current.bodyMedium,
+                            style = LocalMetroTypography.current.caption,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
                         MetroText(
                             s.artists?.joinToString("/") { it.name } ?: "",
                             color = LocalMetroColors.current.onSurfaceVariant,
-                            style = LocalMetroTypography.current.bodySmall,
+                            style = LocalMetroTypography.current.label,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
@@ -887,7 +887,7 @@ fun PlayerCard(
                     MetroText(
                         strings.noSongPlaying,
                         color = LocalMetroColors.current.onSurfaceVariant,
-                        style = LocalMetroTypography.current.bodyMedium,
+                        style = LocalMetroTypography.current.caption,
                         modifier = Modifier
                             .weight(1f)
                             .padding(horizontal = 12.dp)

@@ -177,7 +177,7 @@ private fun PlaylistGroupHeading(title: String, count: Int, onCreate: (() -> Uni
                 Modifier.clickable(role = Role.Button, onClick = onCreate).padding(horizontal = 12.dp, vertical = 12.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                MetroIcon(Icons.Default.Add, contentDescription = null, tint = colors.primary, sizeDp = 18.dp)
+                MetroIcon(Icons.Default.Add, contentDescription = null, tint = colors.primary, size = 18.dp)
                 Spacer(Modifier.width(6.dp))
                 MetroText(label, color = colors.primary)
             }
@@ -214,7 +214,7 @@ fun PlaylistCollectionRow(
             if (selectable) Modifier.selectionMark(selectProgress, selected, colors.primary, colors.onPrimary) else Modifier))
         Spacer(Modifier.width(14.dp))
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            MetroText(playlist.name, style = LocalMetroTypography.current.bodyLarge,
+            MetroText(playlist.name, style = LocalMetroTypography.current.body,
                 maxLines = 2, overflow = TextOverflow.Ellipsis)
             val count = if (playlist.trackCount >= 0) s.trackCount(playlist.trackCount) else s.playlists.unknown
             MetroText(
@@ -230,7 +230,7 @@ internal fun PlaylistArtwork(url: String?, modifier: Modifier = Modifier, large:
     val colors = LocalMetroColors.current
     Box(modifier.background(colors.surfaceVariant), contentAlignment = Alignment.Center) {
         if (url.isNullOrBlank()) {
-            MetroIcon(Icons.AutoMirrored.Filled.QueueMusic, contentDescription = null, sizeDp = 32.dp,
+            MetroIcon(Icons.AutoMirrored.Filled.QueueMusic, contentDescription = null, size = 32.dp,
                 tint = colors.onSurfaceVariant)
         } else AsyncImage(if (large) CoverUrls.large(url) else CoverUrls.small(url), contentDescription = LocalStrings.current.playlistCoverDesc,
             placeholder = ColorPainter(colors.surfaceVariant), error = ColorPainter(colors.surfaceVariant),

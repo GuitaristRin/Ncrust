@@ -273,7 +273,7 @@ fun UserScreen(
                 MetroText(
                     vipText,
                     color = LocalMetroColors.current.onSurfaceVariant,
-                    style = LocalMetroTypography.current.bodySmall,
+                    style = LocalMetroTypography.current.label,
                     modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 4.dp)
                 )
             }
@@ -425,7 +425,7 @@ fun UserScreen(
                     Icons.Default.ChevronRight,
                     contentDescription = null,
                     tint = LocalMetroColors.current.onSurfaceVariant,
-                    sizeDp = 20.dp,
+                    size = 20.dp,
                 )
             }
             Spacer(Modifier.height(24.dp))
@@ -509,7 +509,7 @@ fun UserScreen(
                     Icons.Default.ChevronRight,
                     contentDescription = null,
                     tint = LocalMetroColors.current.onSurfaceVariant,
-                    sizeDp = 20.dp,
+                    size = 20.dp,
                 )
             }
         }
@@ -553,7 +553,7 @@ private fun ProfileBlock(
                     Icons.Default.Person,
                     strings.userIconDesc,
                     tint = LocalMetroColors.current.onSurfaceVariant,
-                    sizeDp = 52.dp,
+                    size = 52.dp,
                 )
             }
         }
@@ -578,7 +578,7 @@ private fun ProfileBlock(
                     MetroText(
                         uidLabel,
                         color = LocalMetroColors.current.onSurfaceVariant,
-                        style = LocalMetroTypography.current.bodySmall,
+                        style = LocalMetroTypography.current.label,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
@@ -595,7 +595,7 @@ private fun ProfileBlock(
                     MetroText(
                         loginHintText,
                         color = LocalMetroColors.current.onSurfaceVariant.copy(alpha = 0.6f),
-                        style = LocalMetroTypography.current.bodySmall,
+                        style = LocalMetroTypography.current.label,
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis
                     )
@@ -639,7 +639,7 @@ private fun SettingSwitchRow(
         MetroText(
             title,
             color = LocalMetroColors.current.onBackground,
-            style = LocalMetroTypography.current.bodyMedium,
+            style = LocalMetroTypography.current.caption,
             modifier = Modifier.weight(1f)
         )
         Spacer(Modifier.width(16.dp))
@@ -733,13 +733,13 @@ private fun ClearCacheConfirmDialog(
             MetroText(
                 strings.clearCache,
                 color = LocalMetroColors.current.onBackground,
-                style = LocalMetroTypography.current.titleLarge.copy(fontWeight = FontWeight.Bold),
+                style = LocalMetroTypography.current.title.copy(fontWeight = FontWeight.Bold),
             )
             Spacer(Modifier.height(12.dp))
             MetroText(
                 strings.clearCacheConfirm,
                 color = LocalMetroColors.current.onSurfaceVariant,
-                style = LocalMetroTypography.current.bodyMedium,
+                style = LocalMetroTypography.current.caption,
             )
             Spacer(Modifier.height(24.dp))
             Row(
@@ -797,7 +797,7 @@ private fun MetroDropdownRow(
                 Icons.Default.ArrowDropDown,
                 contentDescription = null,
                 tint = LocalMetroColors.current.onSurfaceVariant,
-                sizeDp = 20.dp,
+                size = 20.dp,
             )
         }
         // UWP ComboBox 移植:选中项落回锚点原位,菜单从锚点双向展开。
@@ -829,7 +829,7 @@ private fun AccountDialog(
             MetroText(
                 strings.accountDialogTitle,
                 color = LocalMetroColors.current.onBackground,
-                style = LocalMetroTypography.current.titleLarge.copy(fontWeight = FontWeight.Bold),
+                style = LocalMetroTypography.current.title.copy(fontWeight = FontWeight.Bold),
             )
             Spacer(Modifier.height(16.dp))
 
@@ -979,7 +979,7 @@ fun MetroLanguageDropdown(
                 Icons.Default.ArrowDropDown,
                 contentDescription = null,
                 tint = LocalMetroColors.current.onSurfaceVariant,
-                sizeDp = 20.dp,
+                size = 20.dp,
             )
         }
 

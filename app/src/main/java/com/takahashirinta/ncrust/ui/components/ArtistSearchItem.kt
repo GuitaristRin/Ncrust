@@ -64,7 +64,7 @@ fun ArtistSearchItem(
                 MetroText(
                     artist.name,
                     color = LocalMetroColors.current.onBackground,
-                    style = LocalMetroTypography.current.bodyLarge,
+                    style = LocalMetroTypography.current.body,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
@@ -72,7 +72,7 @@ fun ArtistSearchItem(
                     MetroText(
                         " · $transStr",
                         color = LocalMetroColors.current.onSurfaceVariant,
-                        style = LocalMetroTypography.current.bodySmall,
+                        style = LocalMetroTypography.current.label,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
@@ -82,7 +82,7 @@ fun ArtistSearchItem(
                 MetroText(
                     aliasStr,
                     color = LocalMetroColors.current.onSurfaceVariant,
-                    style = LocalMetroTypography.current.bodySmall,
+                    style = LocalMetroTypography.current.label,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
@@ -90,7 +90,7 @@ fun ArtistSearchItem(
             MetroText(
                 strings.artistStats(artist.albumSize ?: 0, artist.musicSize ?: 0),
                 color = LocalMetroColors.current.onSurfaceVariant,
-                style = LocalMetroTypography.current.bodySmall
+                style = LocalMetroTypography.current.label
             )
         }
     }

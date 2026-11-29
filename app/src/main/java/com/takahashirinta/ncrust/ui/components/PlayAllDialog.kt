@@ -61,7 +61,7 @@ fun PlayAllDialog(
                 imageVector = Icons.Default.PlayArrow,
                 contentDescription = null,
                 tint = LocalMetroColors.current.primary,
-                sizeDp = 26.dp
+                size = 26.dp
             )
             Spacer(Modifier.width(16.dp))
             Column {
@@ -90,7 +90,7 @@ fun PlayAllDialog(
                 imageVector = Icons.AutoMirrored.Filled.PlaylistPlay,
                 contentDescription = null,
                 tint = LocalMetroColors.current.onBackground,
-                sizeDp = 26.dp
+                size = 26.dp
             )
             Spacer(Modifier.width(16.dp))
             Column {
@@ -120,7 +120,7 @@ fun PlayAllDialog(
                     imageVector = Icons.AutoMirrored.Filled.PlaylistAdd,
                     contentDescription = null,
                     tint = LocalMetroColors.current.onBackground,
-                    sizeDp = 26.dp
+                    size = 26.dp
                 )
                 Spacer(Modifier.width(16.dp))
                 Column {
