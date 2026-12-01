@@ -27,7 +27,8 @@ Android 专属的章节不适用于这里。
 
 - `windows/docs/KANESUMI_XAML.md` —— 控件迁移规格（从 Kanesumi-sec-a 移植）
 - `spec/README.md` —— 跨平台规格与夹具约定
-- `spec/design/tokens.json` —— 设计 token（颜色、字号、缓动、时长、尺寸）
+- `ProjectArcturius/Kanesumi-assets` —— 设计 token 真源（颜色、字号、缓动、时长、尺寸）
+- `spec/design/tokens.json` —— **遗留快照**，不是真源；新值进 Kanesumi-assets
 
 ## 立项决策
 

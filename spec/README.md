@@ -17,14 +17,15 @@ Ncrust 各平台线（Android `app/`、Windows `windows/`、Lumia 原型 `lumia/
    与 `source`（依据：哪段实现、哪个 commit、哪次实测）。
 4. **spec 与某端实现冲突时**：以实测正确的一方为准修正另一方（可能是 spec 本身），
    并在 commit 里说明判断依据。不要为了让测试变绿去改夹具。
-5. `design/tokens.json` 的值**只收录已在某端代码中落地的取值**，并注明来源。
-   某端独有的取值（如 Windows 播放栏 72px）写在该端自己的文档里，不进 token。
+5. `design/tokens.json` 是**遗留快照，不是真源**。设计 token 的真源已迁到
+   `ProjectArcturius/Kanesumi-assets`；新值进那边，别再加进本文件。本文件退役前仅供现有测试读取。
+   某端独有的取值（如 Windows 播放栏 72px）仍写在该端自己的文档里。
 
 ## 目录与状态
 
 | 路径 | 内容 | 状态 |
 |---|---|---|
-| `design/tokens.json` | 颜色（6 强调色 × 明/暗）、字号、缓动曲线、动画时长、布局常量 | ✅ 已落地（取自 Android + Kanesumi-sec-a） |
+| `design/tokens.json` | 颜色、字号、缓动曲线、动画时长、布局常量 | ⚠ 遗留快照；真源已迁 `Kanesumi-assets` |
 | `api/endpoints.md` | 端点目录：路径、加密方式（REST / eapi / weapi）、参数、所用 host | ✅ 已落地（Windows M1，覆盖 Android 现行端点） |
 | `api/playlists.md` | 歌单主机/路径、匿名读取证据、分页与完整性判定、写操作待验证边界 | Android 实验入口已接入；fake-gateway 与模拟器验收记录见 [实施说明](../docs/playlists/implementation.md)，真实账号写入仍待验证 |
 | `fixtures/crypto/` | eapi / weapi / xeapi 固定输入 → 固定输出（随机量全部固定以保证可复现） | Windows 已接入三组夹具；Android 已接入 xeapi，eapi/weapi 夹具测试待补 |

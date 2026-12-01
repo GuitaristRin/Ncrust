@@ -1,7 +1,10 @@
 # Kanesumi.Xaml —— Kanesumi 的 XAML 扇区
 
-> 正典：Ether monorepo `KANESUMI_DESIGN.md`。数值来源：`Kanesumi-sec-a`（Android / Compose 扇区）
-> 与 `spec/design/tokens.json`。本文只定义**移植方式与落差**，不复述设计语言本身。
+> 正典：Ether monorepo `KANESUMI_DESIGN.md`。数值真源：`ProjectArcturius/Kanesumi-assets`
+> （token + 生成物）；跨仓指针见 Kanesumi 主仓 `docs/REPO_MAP.md`。本文只定义**移植方式与落差**，
+> 不复述设计语言本身。
+>
+> ⚠ `spec/design/tokens.json` 是**遗留快照，不是真源**；新值进 Kanesumi-assets，不要再往里加 token。
 
 ## 定位
 
@@ -20,8 +23,8 @@ Kanesumi.Xaml 负责 token、样式、少量自定义控件。
 
 ## 移植原则
 
-1. **优先照搬 sec-a / `tokens.json`**（dp / sp 与有效像素 1:1）。但 **Windows 专属的桌面数值
-   可以另设**，写进 `windows/` 自己的文档，不进 `tokens.json`（spec 只收录已落地值的原则不变）。
+1. **优先照搬 `Kanesumi-assets` 的 token 生成物**（dp / sp 与有效像素 1:1）。但 **Windows 专属的桌面数值
+   可以另设**，写进 `windows/` 自己的文档或 `tokens/overlays/windows.json`，不进公共 token 表。
    同一个控件如果要为桌面重新设计视觉，先改本文的对照表再写代码。
 2. **优先「平台控件 + 重写样式/模板」，其次才是自定义控件。** 平台控件自带键盘导航、
    UIA 模式、虚拟化、高对比度适配，重写模板保留这些；只有平台没有对应物时才写
@@ -48,13 +51,13 @@ Kanesumi.Xaml 负责 token、样式、少量自定义控件。
 Kanesumi.Xaml/
 ├── Themes/
 │   ├── Generic.xaml          # 合并入口；自定义控件的默认样式
-│   ├── Colors.xaml           # ThemeDictionaries: Dark / Light，全部来自 tokens.json
+│   ├── Colors.xaml           # ThemeDictionaries: Dark / Light，来自 Kanesumi-assets 生成物
 │   ├── Typography.xaml       # TextBlock 样式：语义轴 + 尺度轴
 │   ├── Overrides.xaml        # CornerRadius 归零、FocusVisual、滚动条等平台覆盖
 │   └── Controls/*.xaml       # 按控件族分文件：Buttons / Misc / Navigation
 ├── Motion/
-│   ├── KanesumiEasing.cs     # tokens.json easing → CubicBezierEasingFunction / KeySpline
-│   └── KanesumiMotion.cs     # tokens.json motion → 时长常量 + 常用 Composition 动画工厂
+│   ├── KanesumiEasing.cs     # Kanesumi-assets easing → CubicBezierEasingFunction / KeySpline
+│   └── KanesumiMotion.cs     # Kanesumi-assets motion → 时长常量 + 常用 Composition 动画工厂
 ├── Controls/                 # 自定义控件（见下表「自定义」列）
 └── KanesumiAccent.cs         # 强调色跟随 Windows：FollowSystem / Apply
 ```
