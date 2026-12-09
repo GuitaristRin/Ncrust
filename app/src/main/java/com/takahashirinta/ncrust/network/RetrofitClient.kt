@@ -52,16 +52,23 @@ object RetrofitClient {
     /** 易盾响应形如 `null([200,<n>,"<token>"])`（xeapi.md §5）。 */
     private val ANTI_CHEAT_RE = Regex("""null\(\[(\d+),\d+,"([^"]+)"\]\)""")
 
-    private var currentCookie: String? = null
+    // 登录 cookie 的读写都要过这把锁：响应拦截器在 OkHttp 网络线程上合并轮换字段，
+    // 登录 / 退出在 UI 线程上替换整个 cookie。读路径用 @Volatile 保证可见性。
+    private val cookieLock = Any()
+    @Volatile private var currentCookie: String? = null
+    // 响应侧轮换要落盘：init 之后持有 applicationContext；未 init（预热 / 单测）时只改内存。
+    @Volatile private var cookieContext: Context? = null
 
     fun init(context: Context) {
-        currentCookie = CookieManager.getCookie(context)
+        val app = context.applicationContext
+        cookieContext = app
+        synchronized(cookieLock) { currentCookie = CookieManager.getCookie(app) }
         // deviceId / 公钥状态 / xeapi 会话；只读盘，不发网络（首次业务请求时才取公钥）。
-        XeapiState.init(context)
+        XeapiState.init(app)
     }
 
     fun updateCookie(cookie: String?) {
-        currentCookie = cookie
+        synchronized(cookieLock) { currentCookie = cookie }
         com.takahashirinta.ncrust.playlist.PlaylistManager.accountChanged()
         // 换登录态后旧的内存会话不再属于当前 cookie，清掉重取。
         XeapiState.clearSession()
@@ -71,6 +78,9 @@ object RetrofitClient {
 
     private val plainClient: OkHttpClient by lazy {
         OkHttpClient.Builder()
+            // eapi / weapi / get / xeapi 都在这个客户端上手工拼 Cookie：这里只做响应侧
+            // `Set-Cookie` 捕获（绝不动请求头，否则会覆盖扫码 PC 身份与设备字段）。
+            .addInterceptor(SetCookieCaptureInterceptor())
             .connectTimeout(30, TimeUnit.SECONDS)
             .readTimeout(30, TimeUnit.SECONDS)
             .build()
@@ -102,7 +112,7 @@ object RetrofitClient {
                     level = HttpLoggingInterceptor.Level.BASIC
                 })
             }
-            addInterceptor(CookieInterceptor())
+            addInterceptor(ApiCookieInterceptor())
             connectTimeout(30, TimeUnit.SECONDS)
             readTimeout(30, TimeUnit.SECONDS)
         }.build()
@@ -554,7 +564,53 @@ object RetrofitClient {
             .firstOrNull()
     }
 
-    private class CookieInterceptor : Interceptor {
+    /**
+     * 响应侧 `Set-Cookie` 捕获：把落在登录域上的会话字段合并进当前 cookie 并落盘（issue #45）。
+     *
+     * 为什么必须做：网易会轮换 `MUSIC_U`（及设备 cookie），只保存登录那一刻的 cookie，旧值最终
+     * 失效 —— 用户看到的就是「每隔几天自动退出登录」。只认 `music.163.com` 子域，见
+     * [CookieJarStore.isAllowedHost]；易盾等风控域的 cookie 不属于登录态。
+     *
+     * 与 [updateCookie] 的区别：这是**同一个账号**的凭证轮换，不能触发换账号的副作用
+     * （`PlaylistManager.accountChanged()` 会清歌单面板状态，`XeapiState.clearSession()` 会丢掉
+     * 已协商的 xeapi 加密会话）。
+     *
+     * @param requestCookie 发这次请求时实际发送的 Cookie 头（eapi 身份通道里是拼装串）。
+     *   只有它与当前会话的 `MUSIC_U` 一致时才合并：换账号前拿到的旧绑定凭证、扫码登录的 PC
+     *   身份 mock cookie 的响应不能覆盖当前会话。
+     */
+    private fun applySetCookies(host: String?, requestCookie: String?, setCookieHeaders: List<String>) {
+        if (setCookieHeaders.isEmpty()) return
+        try {
+            val context = cookieContext
+            // -1 = 未应用；>= 0 时只用于在锁外记一行「键数量」日志（绝不记键值）。
+            var appliedKeyCount = -1
+            synchronized(cookieLock) {
+                val current = currentCookie
+                if (!CookieJarStore.sameLoginSession(requestCookie, current)) return
+                val merged = CookieJarStore.merge(current, host, setCookieHeaders) ?: return
+                // 未登录时收到的设备 cookie 不能落盘：CookieManager.hasCookie 会因此把 App 判成
+                // 「已登录」。只有会话凭证本来就有、或本次下发里带上了，才允许写盘。
+                if (!CookieJarStore.shouldPersist(current, merged)) return
+                currentCookie = merged.ifEmpty { null }
+                if (context != null) {
+                    if (merged.isEmpty()) CookieManager.clearCookie(context)
+                    else CookieManager.saveCookie(context, merged)
+                }
+                appliedKeyCount = CookieJarStore.keyCount(merged)
+            }
+            if (appliedKeyCount >= 0) Log.i(TAG, "会话 cookie 轮换已应用 keys=$appliedKeyCount")
+        } catch (e: Exception) {
+            // 轮换是「让会话活得更久」的增强：解析 / 落盘异常绝不能把一次正常的网络响应变成失败。
+            // 只记异常类型，不记任何 cookie 内容。
+            Log.w(TAG, "Set-Cookie 轮换处理失败，已忽略: ${e.javaClass.simpleName}")
+        }
+    }
+
+    /**
+     * Retrofit REST 客户端（`NcmApi`）：请求侧注入登录 cookie / UA / Referer，响应侧捕获轮换。
+     */
+    private class ApiCookieInterceptor : Interceptor {
         override fun intercept(chain: Interceptor.Chain): Response {
             val originalRequest = chain.request()
             val cookie = currentCookie
@@ -567,7 +623,29 @@ object RetrofitClient {
             } else {
                 originalRequest
             }
-            return chain.proceed(newRequest)
+            val response = chain.proceed(newRequest)
+            applySetCookies(
+                host = response.request.url.host,
+                requestCookie = newRequest.header("Cookie"),
+                setCookieHeaders = response.headers("Set-Cookie")
+            )
+            return response
+        }
+    }
+
+    /**
+     * eapi / weapi / xeapi 的手工客户端：**只捕获轮换**，不碰请求头 —— 这些通道自己拼 Cookie
+     * （含设备字段与扫码 PC 身份），统一注入会覆盖它们。
+     */
+    private class SetCookieCaptureInterceptor : Interceptor {
+        override fun intercept(chain: Interceptor.Chain): Response {
+            val response = chain.proceed(chain.request())
+            applySetCookies(
+                host = response.request.url.host,
+                requestCookie = response.request.header("Cookie"),
+                setCookieHeaders = response.headers("Set-Cookie")
+            )
+            return response
         }
     }
 }

@@ -23,10 +23,17 @@ import kotlinx.coroutines.launch
  * 判定时机：
  *  - 启动时一次（[init]）；
  *  - 回前台且距上次判定 ≥ 30 分钟一次（[onResume]）；
- *  - 任一需登录接口返回 301 时立即转 `Expired`（[reportApiCode]）。
+ *  - 任一需登录接口返回 301 时立即转 `Expired`（[reportApiCode]），但不因此清 cookie。
  *
- * 转入 `Expired` 会清掉请求层的失效 cookie，但**保留**「曾登录」标记与
- * `LibraryManager` 的本地收藏缓存：会话失效不是用户数据失效。
+ * 清 cookie 的策略（2026-12，issue #45「每隔几天自动退出登录」）：
+ *  - 单次 301 **只翻状态**（`Expired` 横幅），持久化 cookie 保留 —— 网易轮换 `MUSIC_U` 后
+ *    旧值会被部分接口先拒绝，风控偶发也会回 301，此时清 cookie 等于把用户永久踢回未登录；
+ *  - 保留的 cookie 让后续复核有机会恢复：`account/get` 回到 `Valid` 时状态自动复原、横幅消失；
+ *  - 只有 `account/get` 复核**连续** [EXPIRY_CONFIRMATIONS] 次明确失效（`account` 为空）才清掉
+ *    持久化 cookie（[markConfirmedExpired]）；
+ *  - 用户主动退出（[onLoggedOut]）仍立即清。
+ *
+ * 清 cookie 时**保留**「曾登录」标记与 `LibraryManager` 的本地收藏缓存：会话失效不是用户数据失效。
  */
 object SessionMonitor {
     private const val TAG = "SessionMonitor"
@@ -35,6 +42,10 @@ object SessionMonitor {
     private const val KEY_WAS_LOGGED_IN = "session_was_logged_in"
     // 回前台复核的最小间隔，规格写死 30 分钟。
     private const val RECHECK_INTERVAL_MS = 30 * 60 * 1000L
+    // `account/get` 连续多少次明确失效才算「确已失效」，才允许清掉持久化 cookie。
+    private const val EXPIRY_CONFIRMATIONS = 2
+    // 301 之后立刻复核的最小间隔：连续的 301（如一次请求风暴）只触发一次复核网络请求。
+    private const val EXPIRY_RECHECK_MIN_INTERVAL_MS = 60 * 1000L
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
@@ -47,6 +58,13 @@ object SessionMonitor {
     // 会话失效的代号：复核期间（account/get → vip/info 两跳）若中途被判失效，
     // 复核结果不得把 Expired 覆盖回 Valid。
     @Volatile private var expiryGeneration = 0
+    // 「确已失效」需要 account/get 连续确认；单次 301 只翻状态，不动持久化 cookie。
+    private val expiryConfirmation = ExpiryConfirmation(required = EXPIRY_CONFIRMATIONS)
+    // 上一次因 301 触发的复核时刻，避免连续 301 各打一次 account/get。
+    @Volatile private var lastExpiryRecheckAt = 0L
+    // 复核进行中又来了 301：等这一轮剪完再补一次，否则「VIP 401/301 把 Valid 结论打掉」后
+    // 横幅会一直挂到下一次 30 分钟节拍。
+    @Volatile private var pendingExpiryRecheck = false
 
     private fun prefs(context: Context) =
         context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
@@ -91,23 +109,31 @@ object SessionMonitor {
         appContext = app
         prefs(app).edit().putBoolean(KEY_WAS_LOGGED_IN, true).apply()
         lastCheckAt = 0L
+        lastExpiryRecheckAt = 0L
+        expiryConfirmation.reset()
         refresh(app, force = true)
     }
 
     /**
-     * 用户主动退出登录：清掉「曾登录」标记，回到 `LoggedOut`。
+     * 用户主动退出登录：清掉持久化 cookie 与「曾登录」标记，回到 `LoggedOut`。
      *
      * 必须与「失效」区分：退出是用户的选择，再显示「登录已失效 · 重新登录」就成了骚扰。
+     * 这里是唯一「立即清」的入口之一（另一处是 [markConfirmedExpired]）；调用方即使已经
+     * 自己清过 cookie，这里也必须保持幂等。
      */
     fun onLoggedOut(context: Context) {
         val app = context.applicationContext
         appContext = app
         prefs(app).edit().remove(KEY_WAS_LOGGED_IN).apply()
+        expiryConfirmation.reset()
+        expiryGeneration++
+        if (CookieManager.hasCookie(app)) CookieManager.clearCookie(app)
+        RetrofitClient.updateCookie(null)
         _state.value = SessionState.LoggedOut
     }
 
     /**
-     * 网络层上报业务码：301 = 未登录 → 立即转 `Expired`。
+     * 网络层上报业务码：301 = 未登录 → 转 `Expired`（只翻状态，不清 cookie）。
      *
      * 去抖靠 [refresh] 自身：同一时刻只允许一次 `account/get` 在途，所以并发返回的几个
      * 301 不会各打一次复核网络请求。
@@ -118,16 +144,62 @@ object SessionMonitor {
         markExpired(app)
     }
 
-    /** 立即转 `Expired`：清请求层 cookie，保留「曾登录」标记与本地收藏缓存。 */
+    /**
+     * 「疑似失效」：只把状态翻到 `Expired`（界面显示失效横幅）并触发一次 `account/get` 复核，
+     * **不清持久化 cookie**。
+     *
+     * 为什么不清（issue #45）：301 只说明「这一次请求没带对这个登录态」——网易轮换 `MUSIC_U`
+     * 之后旧值会被部分接口先拒绝，风控偶发也会回 301。立即清 cookie 会让一次瞬时失败变成
+     * 永久登出。保留 cookie 还让复核能在会话其实仍有效时自动恢复（`Valid` → 横幅消失）。
+     *
+     * 调用方：网络层的 301 上报、资料页发现 `account` 为空。真正的清理由
+     * [markConfirmedExpired] 负责（`account/get` 连续 [EXPIRY_CONFIRMATIONS] 次明确失效）。
+     */
     fun markExpired(context: Context) {
         val app = context.applicationContext
         appContext = app
-        if (_state.value is SessionState.Expired) return
+        if (_state.value !is SessionState.Expired) {
+            expiryGeneration++
+            _state.value = SessionState.Expired
+            Log.w(TAG, "会话疑似失效：保留 cookie，等待 account/get 复核")
+        }
+        // 没有 cookie 就没什么可确认/可恢复的：直接维持 Expired，不再打网络。
+        if (!CookieManager.hasCookie(app)) return
+        val now = System.currentTimeMillis()
+        if (now - lastExpiryRecheckAt < EXPIRY_RECHECK_MIN_INTERVAL_MS) return
+        lastExpiryRecheckAt = now
+        // 复核可能正在跑（例如 301 正是这次复核里 vip/info 返回的）：排到它结束后再补一次。
+        synchronized(this) {
+            if (checking) {
+                pendingExpiryRecheck = true
+                return
+            }
+        }
+        refresh(app, force = true)
+    }
+
+    /**
+     * 已确认失效（`account/get` 连续 [EXPIRY_CONFIRMATIONS] 次 `account` 为空）：
+     * 现在才清掉持久化 cookie（请求层同步置空），保留「曾登录」标记与本地收藏缓存。
+     *
+     * 清掉之后不再携带死 cookie 发请求；界面仍是 `Expired`（[deriveSession] 在
+     * `hasCookie = true` 下继续判 `Expired`），横幅文案据此说「已失效」而不是「未登录」。
+     */
+    private fun markConfirmedExpired(context: Context) {
+        val app = context.applicationContext
+        appContext = app
+        val hadCookie = CookieManager.hasCookie(app)
         expiryGeneration++
-        CookieManager.clearCookie(app)
-        RetrofitClient.updateCookie(null)
+        expiryConfirmation.reset()
+        if (hadCookie) {
+            CookieManager.clearCookie(app)
+            RetrofitClient.updateCookie(null)
+            Log.w(TAG, "account/get 连续 $EXPIRY_CONFIRMATIONS 次确认失效：已清持久化 cookie，本地收藏缓存保留")
+        } else {
+            // 已经清过（曾登录标记还在）：不再重复落盘，只维持 Expired。
+            Log.w(TAG, "account/get 连续 $EXPIRY_CONFIRMATIONS 次确认失效：本机已无 cookie")
+        }
         _state.value = SessionState.Expired
-        Log.w(TAG, "会话已失效：已清 cookie，本地收藏缓存保留")
     }
 
     /**
@@ -153,6 +225,11 @@ object SessionMonitor {
                 Log.w(TAG, "会话复核异常，维持原状态: ${e.message}")
             } finally {
                 checking = false
+                // 复核期间被 301 打断（结论不能覆盖 Expired）：立刻补一轮，别等 30 分钟节拍。
+                if (pendingExpiryRecheck) {
+                    pendingExpiryRecheck = false
+                    refresh(app, force = true)
+                }
             }
         }
     }
@@ -164,8 +241,16 @@ object SessionMonitor {
         }
         val response: AccountGetResponse? =
             runCatching { PlaylistApi.getAccount() }.getOrNull()
+        // account/get 自己回业务码 301（HTTP 仍 200）：服务端明确说「未登录」，是失效证据，
+        // 不算网络抖动（deriveSession 只认 code == 200，会把 301 归到 Unknown）。
+        if (response?.code == 301) {
+            noteExpiredObservation(app)
+            return
+        }
         when (val derived = deriveSession(hasCookie = true, accountGet = response)) {
             is SessionState.Valid -> {
+                // 会话已恢复（可能是 301 之后保留的 cookie 又有效了）：计数清零，横幅由状态恢复自动消失。
+                expiryConfirmation.onAccountGetValid()
                 val generation = expiryGeneration
                 // VIP 只在 Valid 时拉；失败（含 301）显示为未知，绝不显示「未开通」。
                 val vipResponse = runCatching { PlaylistApi.getVipInfo(derived.userId) }.getOrNull()
@@ -176,13 +261,38 @@ object SessionMonitor {
                 Log.i(TAG, "会话有效 userId=${derived.userId} vip=$vip")
             }
             SessionState.Unknown -> {
-                // 网络失败 / 非 200：维持上一个已知状态，绝不因抖动判失效。
+                // 网络失败 / 非 200：维持上一个已知状态，绝不因抖动判失效；也不算失效证据。
+                expiryConfirmation.onInconclusive()
                 // 只记状态类型：Valid 里带昵称等用户资料，不进 logcat。
                 Log.w(TAG, "account/get 不可用，维持会话状态: ${_state.value::class.simpleName}")
             }
-            SessionState.Expired -> markExpired(app)
+            SessionState.Expired -> noteExpiredObservation(app)
             SessionState.LoggedOut -> _state.value = SessionState.LoggedOut
         }
+    }
+
+    /**
+     * `account/get` 复核拿到一次「明确失效」：计入连续确认；达到阈值才清持久化 cookie，
+     * 否则只维持 `Expired`（横幅）让 cookie 留给下次复核。重复代码收在这里，两条信号
+     * （`account == null` 与业务码 301）走同一套计数。
+     */
+    private fun noteExpiredObservation(app: Context) {
+        if (!CookieManager.hasCookie(app)) {
+            // cookie 已清（「曾登录」标记还在）：没有可再确认/可清的凭据，只是维持横幅。
+            _state.value = SessionState.Expired
+            return
+        }
+        if (expiryConfirmation.onAccountGetInvalid()) {
+            // 连续 N 次明确失效 → 此时才清持久化 cookie。
+            markConfirmedExpired(app)
+            return
+        }
+        // 第一次明确失效：只维持 Expired（301 大概率已先翻过状态），cookie 留给复核机会。
+        _state.value = SessionState.Expired
+        Log.w(
+            TAG,
+            "account/get 判失效 ${expiryConfirmation.consecutiveFailures()}/$EXPIRY_CONFIRMATIONS：暂不清 cookie"
+        )
     }
 
     /** 本地是否有凭证：cookie（或已清 cookie 但曾登录过）。 */
