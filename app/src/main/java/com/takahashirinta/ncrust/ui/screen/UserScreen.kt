@@ -34,6 +34,7 @@ import io.github.takahashirinta.kanesumi.core.theme.MetroText
 import coil.compose.AsyncImage
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.takahashirinta.ncrust.account.SessionMonitor
+import com.takahashirinta.ncrust.account.SessionState
 import com.takahashirinta.ncrust.auth.CookieManager
 import com.takahashirinta.ncrust.cache.ContentCache
 import android.content.Context
@@ -128,7 +129,10 @@ fun UserScreen(
                 // 全局横幅据此说「登录已失效」而不是「未登录」。
                 if (profile.userId == 0L) {
                     SessionMonitor.markExpired(context)
-                    hasCookie = CookieManager.hasCookie(context)
+                    // 这里不能再用 CookieManager.hasCookie 决定外观：issue #45 之后「疑似失效」
+                    // 只翻状态、保留 cookie 等待复核。资料块按「服务端不认这个会话」呈现未登录，
+                    // 若复核恢复 Valid，下面的 LaunchedEffect 会重新拉资料。
+                    hasCookie = false
                     userProfile = null
                 } else {
                     userProfile = profile
@@ -143,6 +147,15 @@ fun UserScreen(
     }
 
     LaunchedEffect(Unit) { loadProfile() }
+    // 会话复核结果回填：保留 cookie 的「疑似失效」窗口里，如果 account/get 复核恢复
+    // Valid，就重新拉资料；确认失效 / 主动退出则回到未登录外观（cookie 可能已清）。
+    LaunchedEffect(sessionState) {
+        when (sessionState) {
+            is SessionState.Valid -> if (userProfile == null && !isLoadingProfile) loadProfile()
+            is SessionState.Expired, SessionState.LoggedOut -> hasCookie = false
+            else -> Unit
+        }
+    }
     LaunchedEffect(refreshTrigger) {
         if (refreshTrigger > 0) {
             hasCookie = CookieManager.hasCookie(context)
