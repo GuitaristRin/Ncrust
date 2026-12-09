@@ -40,6 +40,7 @@ import com.takahashirinta.ncrust.cache.ContentCache
 import android.content.Context
 import android.widget.Toast
 import com.takahashirinta.ncrust.network.PlaylistApi
+import com.takahashirinta.ncrust.player.SleepTimer
 import com.takahashirinta.ncrust.network.RetrofitClient
 import com.takahashirinta.ncrust.power.BackgroundActivity
 import com.takahashirinta.ncrust.ui.BottomOverlayInsetDp
@@ -368,6 +369,44 @@ fun UserScreen(
                         playerViewModel.refreshGaplessSetting()
                     }
                 )
+                // 睡眠定时器（issue #38 的「定时播放」）：到点自动暂停。
+                // 倒计时在 SleepTimer 单例里跑，离开本页 / 切歌 / 旋转屏幕都不中断。
+                val sleepRemaining by SleepTimer.remainingMs.collectAsState()
+                val sleepActive = sleepRemaining > 0L
+                var sleepMinutes by remember { mutableIntStateOf(0) }
+                LaunchedEffect(sleepActive) { if (!sleepActive) sleepMinutes = 0 }
+                val sleepOptions = listOf(strings.sleepTimerOff) +
+                    SleepTimer.minuteOptions.map { strings.sleepTimerMinutes(it) }
+                MetroDropdownRow(
+                    label = strings.sleepTimer,
+                    selectedIndex = if (sleepActive) {
+                        1 + SleepTimer.minuteOptions.indexOf(sleepMinutes)
+                    } else 0,
+                    options = sleepOptions,
+                    onSelect = { index ->
+                        if (index == 0) {
+                            SleepTimer.cancel()
+                            sleepMinutes = 0
+                        } else {
+                            val minutes = SleepTimer.minuteOptions[index - 1]
+                            sleepMinutes = minutes
+                            SleepTimer.start(minutes) { playerViewModel.pausePlayback() }
+                            Toast.makeText(
+                                context,
+                                strings.sleepTimerSet(minutes),
+                                Toast.LENGTH_SHORT
+                            ).show()
+                        }
+                    }
+                )
+                if (sleepActive) {
+                    MetroText(
+                        strings.sleepTimerActive(SleepTimer.formatRemaining(sleepRemaining)),
+                        color = LocalMetroColors.current.primary,
+                        style = LocalMetroTypography.current.caption,
+                        modifier = Modifier.padding(bottom = 8.dp)
+                    )
+                }
                 // 歌单管理（实验特性）与播放同属一个区：都是"播放/内容行为"。
                 val playlistManagement by PlaylistManager.enabled.collectAsState()
                 SettingSwitchRow(

@@ -33,6 +33,11 @@ data class Strings(
     val gaplessDescription: String,
     /** 无缝播放的实验性提示：默认关闭，标注「测试中，可能不稳定」。 */
     val gaplessBetaNote: String,
+    val sleepTimer: String,
+    val sleepTimerOff: String,
+    val sleepTimerMinutes: (Int) -> String,
+    val sleepTimerActive: (String) -> String,
+    val sleepTimerSet: (Int) -> String,
     val lyricsTranslationLabel: String,
     val themeSectionTitle: String,
     val themeModeSectionTitle: String,
