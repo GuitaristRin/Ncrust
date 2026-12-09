@@ -90,6 +90,7 @@ import com.takahashirinta.ncrust.ui.navigation.MainNavGraph
 import com.takahashirinta.ncrust.ui.navigation.NavRoutes
 import com.takahashirinta.ncrust.ui.player.PlayerCardOverlay
 import com.takahashirinta.ncrust.ui.LocalHeightClass
+import com.takahashirinta.ncrust.ui.PlayerLayoutMetrics
 import com.takahashirinta.ncrust.ui.heightClassFor
 import com.takahashirinta.ncrust.ui.screen.*
 import com.takahashirinta.ncrust.ui.i18n.LocalStrings
@@ -379,9 +380,8 @@ fun MainScreen(
     val sidebarWidthDp = 200.dp
     val sidebarWidthPx = with(density) { sidebarWidthDp.toPx() }
 
-    // 是否运行在 Android Automotive(车机)。只有车机的 CarSystemUI 才需要"实测内容区
-    // 高度"这套兜底——手机/平板若也用 rootHeightPx 会改变 miniBar 落点(实测偏高)，
-    // 属于车机改动外溢。这里显式隔离：车机走实测，其余设备沿用 screenHeightDp。
+    // 是否运行在 Android Automotive(车机)。车机的内容区要根布局实测（CarSystemUI 把
+    // 内容区 inset 到系统栏之间，但 WindowInsets 全为 0、screenHeightDp 又对不上）。
     val isAutomotive =
         (context.resources.configuration.uiMode and Configuration.UI_MODE_TYPE_MASK) ==
             Configuration.UI_MODE_TYPE_CAR
@@ -390,16 +390,28 @@ fun MainScreen(
     val navBarHeightPx = if (isWideLayout) 0f else with(density) { 56.dp.toPx() }
     val miniBarHeightPx = with(density) { 56.dp.toPx() }
     val screenHeightPx = with(density) { LocalConfiguration.current.screenHeightDp.dp.toPx() }
-    // 内容区高度：车机用根布局实测（CarSystemUI 把内容区 inset 到系统栏之间，但
-    // WindowInsets 全为 0、screenHeightDp 又对不上）；手机/平板沿用 screenHeightDp，
-    // 保持车机改动之前的行为。实测前先用整屏过渡。
+    // 内容区高度：车机用根布局实测；手机/平板沿用 screenHeightDp（高度档、封面几何
+    // 与拖拽距离都按这个口径）。
     val contentHeightPx = if (isAutomotive && rootHeightPx > 0f) rootHeightPx else screenHeightPx
     val heightClass = heightClassFor(with(density) { contentHeightPx.toDp().value })
 
-    // miniBar 底 = navBar 顶。手机/平板系统栏由 WindowInsets 给出；车机内容区已被系统
-    // inset（WindowInsets 为 0），公式一致，区别只在 contentHeightPx 的取法。
-    val collapsedOffsetY =
-        contentHeightPx - sysNavPx - navBarHeightPx - miniBarHeightPx - sysStatusPx
+    // miniBar 底 = navBar 顶。落点必须用**物理窗口高度**而不是 screenHeightDp：
+    // 后者在部分系统上已经扣过系统栏（issue #47 / Android 9），再减一次 WindowInsets
+    // 会把 miniBar 抬高约 72dp。计算与回归测试见 PlayerLayoutMetrics。
+    val displayHeightPx = PlayerLayoutMetrics.displayHeightPx(
+        screenHeightPx = contentHeightPx,
+        statusBarPx = sysStatusPx,
+        navBarPx = sysNavPx,
+        measuredRootPx = rootHeightPx
+    )
+
+    val collapsedOffsetY = PlayerLayoutMetrics.collapsedOffsetY(
+        displayHeightPx = displayHeightPx,
+        statusBarPx = sysStatusPx,
+        navBarPx = sysNavPx,
+        bottomNavHeightPx = navBarHeightPx,
+        miniBarHeightPx = miniBarHeightPx
+    )
 
     val totalDragDistancePx = contentHeightPx * 0.85f
 
