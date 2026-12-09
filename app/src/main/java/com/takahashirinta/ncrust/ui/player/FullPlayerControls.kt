@@ -81,155 +81,137 @@ fun FullPlayerControls(
     val toggleIcon = if (compact) 26.dp else 32.dp
 
     if (landscape) {
-        // 宽屏横向控件条：进度行（位置 · 进度 · 时长）+ 操作行（面板开关 · 音质 · 传输），
-        // 扁平铺开，不再照搬手机的竖向大按钮堆叠。
-        Column(
+        // 宽屏横向控件条，排布按**测量宽度**选择，不引入任何播放状态：
+        //  A. 左栏够宽：进度行 + 一行三段（左=面板开关 · 中=传输 · 右=音质），扁平铺开。
+        //  B. 左栏被右栏挤窄（宽屏两栏，左栏仅整宽 44%）：一行三段放不下，退回手机式的
+        //     三行堆叠（时间/进度/音质 · 传输 · 面板开关），居中的「上一首」不再压住
+        //     左对齐的「加入库」（GitHub #37 Pad 端图标重叠）。
+        //  平铺所需最小内宽 = 左开关行 3×40dp + 8dp 间隙 + 居中传输行半宽 71dp ≈ 398dp；
+        //  宽屏两栏 800dp 屏的左栏内宽只有 264dp，故退回堆叠。
+        val panelToggles: @Composable () -> Unit = {
+            // 与手机底部切换行完全同源：动作、语义、触觉反馈都不复制。
+            PlayerPanelToggles(
+                showLyrics, showQueue, isInLibrary, lyricsUnavailable,
+                onToggleLyrics, onToggleQueue, onAddToLibrary,
+                40.dp, 24.dp
+            )
+        }
+        val transportRow: @Composable () -> Unit = {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(
+                    modifier = Modifier
+                        .size(44.dp)
+                        .clickable(enabled = previousEnabled) {
+                            tick()
+                            onPlayPrevious()
+                        },
+                    contentAlignment = Alignment.Center
+                ) {
+                    MetroIcon(
+                        imageVector = Icons.Default.SkipPrevious,
+                        contentDescription = strings.prevButton,
+                        tint = if (previousEnabled) LocalMetroColors.current.onBackground else LocalMetroColors.current.onSurfaceVariant.copy(alpha = 0.5f),
+                        size = 28.dp
+                    )
+                }
+                Box(
+                    modifier = Modifier
+                        .size(54.dp)
+                        .clickable {
+                            tick()
+                            onPlayPause()
+                        },
+                    contentAlignment = Alignment.Center
+                ) {
+                    MetroIcon(
+                        imageVector = if (isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow,
+                        contentDescription = if (isPlaying) strings.pauseButton else strings.playButton,
+                        tint = LocalMetroColors.current.onBackground,
+                        size = 36.dp
+                    )
+                }
+                Box(
+                    modifier = Modifier
+                        .size(44.dp)
+                        .clickable {
+                            tick()
+                            onPlayNext()
+                        },
+                    contentAlignment = Alignment.Center
+                ) {
+                    MetroIcon(
+                        imageVector = Icons.Default.SkipNext,
+                        contentDescription = strings.nextButton,
+                        tint = LocalMetroColors.current.onBackground,
+                        size = 28.dp
+                    )
+                }
+            }
+        }
+        val qualityChip: @Composable (Modifier) -> Unit = { m ->
+            Box(
+                modifier = m
+                    .background(LocalMetroColors.current.surfaceVariant)
+                    .clickable(
+                        indication = null,
+                        interactionSource = remember { MutableInteractionSource() }
+                    ) { onNavigateToUser() }
+                    .padding(horizontal = 8.dp, vertical = 3.dp)
+            ) {
+                QualityLabel(
+                    qualityIndexFlow = qualityIndexFlow,
+                    trialFlow = trialFlow,
+                    options = qualityOptions
+                )
+            }
+        }
+
+        BoxWithConstraints(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 20.dp, vertical = 4.dp)
         ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                PositionText(positionFlow = positionFlow, modifier = Modifier)
-                Spacer(Modifier.width(8.dp))
-                SlimProgressBar(
-                    progressFlow = progressFlow,
-                    durationFlow = durationFlow,
-                    isBufferingFlow = isBufferingFlow,
-                    onSeek = onSeek,
-                    modifier = Modifier.weight(1f),
-                    horizontalPadding = 0.dp,
-                )
-                Spacer(Modifier.width(8.dp))
-                DurationText(durationFlow = durationFlow, modifier = Modifier)
-            }
-            Spacer(Modifier.height(6.dp))
-            // 对称三段：左=面板开关，中=传输（主控居中），右=音质。
-            Box(modifier = Modifier.fillMaxWidth()) {
+            val flatLayout = maxWidth >= 398.dp
+            Column(modifier = Modifier.fillMaxWidth()) {
                 Row(
-                    modifier = Modifier.align(Alignment.CenterStart),
+                    modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Box(
-                        modifier = Modifier
-                            .size(40.dp)
-                            .clickable(enabled = !lyricsUnavailable) {
-                                tick()
-                                onToggleLyrics()
-                            },
-                        contentAlignment = Alignment.Center
-                    ) {
-                        MetroIcon(
-                            imageVector = Icons.Default.Lyrics,
-                            contentDescription = strings.lyricsButton,
-                            tint = if (lyricsUnavailable) LocalMetroColors.current.onSurfaceVariant.copy(alpha = 0.5f)
-                            else if (showLyrics) LocalMetroColors.current.primary else LocalMetroColors.current.onBackground,
-                            size = 24.dp
-                        )
-                    }
-                    Box(
-                        modifier = Modifier
-                            .size(40.dp)
-                            .clickable {
-                                tick()
-                                onToggleQueue()
-                            },
-                        contentAlignment = Alignment.Center
-                    ) {
-                        MetroIcon(
-                            imageVector = Icons.AutoMirrored.Filled.PlaylistPlay,
-                            contentDescription = strings.queueButton,
-                            tint = if (showQueue) LocalMetroColors.current.primary else LocalMetroColors.current.onBackground,
-                            size = 24.dp
-                        )
-                    }
-                    Box(
-                        modifier = Modifier
-                            .size(40.dp)
-                            .clickable {
-                                tick()
-                                onAddToLibrary()
-                            },
-                        contentAlignment = Alignment.Center
-                    ) {
-                        MetroIcon(
-                            imageVector = if (isInLibrary) Icons.Default.Check else Icons.Default.Add,
-                            contentDescription = strings.addToLibraryButton,
-                            tint = if (isInLibrary) LocalMetroColors.current.primary else LocalMetroColors.current.onBackground,
-                            size = 24.dp
-                        )
-                    }
-                }
-                Row(
-                    modifier = Modifier.align(Alignment.Center),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .size(44.dp)
-                            .clickable(enabled = previousEnabled) {
-                                tick()
-                                onPlayPrevious()
-                            },
-                        contentAlignment = Alignment.Center
-                    ) {
-                        MetroIcon(
-                            imageVector = Icons.Default.SkipPrevious,
-                            contentDescription = strings.prevButton,
-                            tint = if (previousEnabled) LocalMetroColors.current.onBackground else LocalMetroColors.current.onSurfaceVariant.copy(alpha = 0.5f),
-                            size = 28.dp
-                        )
-                    }
-                    Box(
-                        modifier = Modifier
-                            .size(54.dp)
-                            .clickable {
-                                tick()
-                                onPlayPause()
-                            },
-                        contentAlignment = Alignment.Center
-                    ) {
-                        MetroIcon(
-                            imageVector = if (isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow,
-                            contentDescription = if (isPlaying) strings.pauseButton else strings.playButton,
-                            tint = LocalMetroColors.current.onBackground,
-                            size = 36.dp
-                        )
-                    }
-                    Box(
-                        modifier = Modifier
-                            .size(44.dp)
-                            .clickable {
-                                tick()
-                                onPlayNext()
-                            },
-                        contentAlignment = Alignment.Center
-                    ) {
-                        MetroIcon(
-                            imageVector = Icons.Default.SkipNext,
-                            contentDescription = strings.nextButton,
-                            tint = LocalMetroColors.current.onBackground,
-                            size = 28.dp
-                        )
-                    }
-                }
-                Box(
-                    modifier = Modifier
-                        .align(Alignment.CenterEnd)
-                        .background(LocalMetroColors.current.surfaceVariant)
-                        .clickable(
-                            indication = null,
-                            interactionSource = remember { MutableInteractionSource() }
-                        ) { onNavigateToUser() }
-                        .padding(horizontal = 8.dp, vertical = 3.dp)
-                ) {
-                    QualityLabel(
-                        qualityIndexFlow = qualityIndexFlow,
-                        trialFlow = trialFlow,
-                        options = qualityOptions
+                    PositionText(positionFlow = positionFlow, modifier = Modifier)
+                    Spacer(Modifier.width(8.dp))
+                    SlimProgressBar(
+                        progressFlow = progressFlow,
+                        durationFlow = durationFlow,
+                        isBufferingFlow = isBufferingFlow,
+                        onSeek = onSeek,
+                        modifier = Modifier.weight(1f),
+                        horizontalPadding = 0.dp,
                     )
+                    Spacer(Modifier.width(8.dp))
+                    DurationText(durationFlow = durationFlow, modifier = Modifier)
+                }
+                Spacer(Modifier.height(6.dp))
+                if (flatLayout) {
+                    // 对称三段：左=面板开关，中=传输（主控居中），右=音质。
+                    Box(modifier = Modifier.fillMaxWidth()) {
+                        Box(Modifier.align(Alignment.CenterStart)) { panelToggles() }
+                        Box(Modifier.align(Alignment.Center)) { transportRow() }
+                        Box(Modifier.align(Alignment.CenterEnd)) { qualityChip(Modifier) }
+                    }
+                } else {
+                    // 三行堆叠：传输独占一行居中，面板开关与音质单独一行——传输行与开关行
+                    // 在水平方向不再相遇。音质留在开关行右侧，进度条保持整行宽度不被挤压。
+                    Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { transportRow() }
+                    Spacer(Modifier.height(4.dp))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        panelToggles()
+                        // 与 Tiny 档相同：限宽 + 省略号，长档位名不侵占左侧触控区。
+                        qualityChip(Modifier.widthIn(max = 64.dp))
+                    }
                 }
             }
         }
