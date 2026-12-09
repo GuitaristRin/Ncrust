@@ -7,14 +7,16 @@ using System.Text.RegularExpressions;
 namespace Ncrust.Core.Lyrics
 {
     /// <summary>
-    /// LRC 时间戳解析（对应 Android <c>LrcParser.kt</c>）。格式 <c>[MM:SS.mm]</c> 或
-    /// <c>[MM:SS.mmm]</c>；两位毫秒按十毫秒解释。每行只取第一个时间戳，其余原样进入文本
-    /// （与 Android <c>Regex.find</c> 一致，夹具已钉住）。输出按时间升序、稳定。
+    /// LRC 时间戳解析（对应 Android <c>LrcParser.kt</c>）。格式 <c>[MM:SS]</c>、
+    /// <c>[MM:SS.mm]</c> 或 <c>[MM:SS.mmm]</c>；两位毫秒按十毫秒解释，省略毫秒按 0ms。
+    /// 行首连续的每一个时间戳各生成一行歌词（<c>[00:01.00][00:02.00]word</c> 拆成
+    /// 1000ms / 2000ms 两行），行中间或末尾出现的 <c>[..]</c> 属于正文。
+    /// 输出按时间升序、稳定。
     /// </summary>
     public static class LrcParser
     {
         private static readonly Regex Timestamp =
-            new Regex(@"\[(\d{2}):(\d{2})\.(\d{2,3})\](.*)", RegexOptions.CultureInvariant);
+            new Regex(@"\[([0-9]{2}):([0-9]{2})(?:\.([0-9]{2,3}))?\]", RegexOptions.CultureInvariant);
 
         public static IReadOnlyList<LrcLine> Parse(string? lrcText)
         {
@@ -27,36 +29,62 @@ namespace Ncrust.Core.Lyrics
             foreach (var raw in lrcText!.Split('\n'))
             {
                 var line = raw.Trim();
-                var match = Timestamp.Match(line);
-                if (!match.Success)
+                if (line.Length == 0)
                 {
                     continue;
                 }
 
-                var minutes = long.Parse(match.Groups[1].Value, CultureInfo.InvariantCulture);
-                var seconds = long.Parse(match.Groups[2].Value, CultureInfo.InvariantCulture);
-                var millisecondsText = match.Groups[3].Value;
-                var milliseconds = long.Parse(millisecondsText, CultureInfo.InvariantCulture);
-                if (millisecondsText.Length == 2)
+                var times = new List<long>();
+                var index = 0;
+                while (true)
                 {
-                    milliseconds *= 10;
+                    var match = Timestamp.Match(line, index);
+                    if (!match.Success || match.Index != index)
+                    {
+                        break;
+                    }
+
+                    times.Add(ToTimeMs(match));
+                    index = match.Index + match.Length;
                 }
 
-                var text = match.Groups[4].Value.Trim();
+                if (times.Count == 0)
+                {
+                    continue;
+                }
+
+                var text = line.Substring(index).Trim();
                 if (text.Length == 0)
                 {
                     continue;
                 }
 
-                lines.Add(new LrcLine
+                foreach (var timeMs in times)
                 {
-                    TimeMs = minutes * 60000 + seconds * 1000 + milliseconds,
-                    Text = text,
-                });
+                    lines.Add(new LrcLine { TimeMs = timeMs, Text = text });
+                }
             }
 
             // OrderBy 是稳定排序，保持同一时间戳的原有顺序。
             return lines.OrderBy(line => line.TimeMs).ToList();
+        }
+
+        private static long ToTimeMs(Match match)
+        {
+            var millisecondsText = match.Groups[3].Value;
+            long milliseconds = 0;
+            if (millisecondsText.Length > 0)
+            {
+                milliseconds = long.Parse(millisecondsText, CultureInfo.InvariantCulture);
+                if (millisecondsText.Length == 2)
+                {
+                    milliseconds *= 10;
+                }
+            }
+
+            return long.Parse(match.Groups[1].Value, CultureInfo.InvariantCulture) * 60000
+                + long.Parse(match.Groups[2].Value, CultureInfo.InvariantCulture) * 1000
+                + milliseconds;
         }
     }
 

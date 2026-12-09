@@ -33,16 +33,50 @@
     }
   },
   {
-    "id": "lrc.parse.first-timestamp-only",
+    "id": "lrc.parse.multi-timestamp-per-line",
     "kind": "parse",
-    "description": "一行多个时间戳时只取第一个，其余原样进入文本（Android Regex.find 行为）。",
-    "source": "app/.../lyric/LrcParser.kt Regex.find 只匹配一次",
+    "description": "一行多个时间戳时每个时间戳各生成一行歌词（同一句挂多个时间点），不再把后续时间戳当正文。",
+    "source": "app/.../lyric/LrcParser.kt 行首连续时间戳循环；#46",
     "input": {
       "lrc": "[00:01.00][00:02.00]word\n"
     },
     "expect": {
       "lines": [
-        { "timeMs": 1000, "text": "[00:02.00]word" }
+        { "timeMs": 1000, "text": "word" },
+        { "timeMs": 2000, "text": "word" }
+      ]
+    }
+  },
+  {
+    "id": "lrc.parse.three-timestamps-mixed-precision",
+    "kind": "parse",
+    "description": "三个时间戳、2 位 / 3 位毫秒混用；一行拆成三行并按时间排序。",
+    "source": "app/.../lyric/LrcParser.kt 行首连续时间戳循环；#46",
+    "input": {
+      "lrc": "[00:11.123][00:10.12][00:12.500]chorus\n"
+    },
+    "expect": {
+      "lines": [
+        { "timeMs": 10120, "text": "chorus" },
+        { "timeMs": 11123, "text": "chorus" },
+        { "timeMs": 12500, "text": "chorus" }
+      ]
+    }
+  },
+  {
+    "id": "lrc.parse.optional-milliseconds",
+    "kind": "parse",
+    "description": "省略毫秒的 `[MM:SS]` 等价于 0ms，可与带毫秒的时间戳混用。",
+    "source": "app/.../lyric/LrcParser.kt；#46",
+    "input": {
+      "lrc": "[00:05]no-ms\n[00:06][00:07.50]both\n[01:07]later\n"
+    },
+    "expect": {
+      "lines": [
+        { "timeMs": 5000, "text": "no-ms" },
+        { "timeMs": 6000, "text": "both" },
+        { "timeMs": 7500, "text": "both" },
+        { "timeMs": 67000, "text": "later" }
       ]
     }
   },

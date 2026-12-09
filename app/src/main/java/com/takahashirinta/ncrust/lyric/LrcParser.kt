@@ -9,23 +9,46 @@ data class LrcLine(
 )
 
 object LrcParser {
+    /** `[MM:SS]`、`[MM:SS.mm]` 或 `[MM:SS.mmm]`；两位毫秒按十毫秒解释。 */
+    private val timestamp = Regex("""\[([0-9]{2}):([0-9]{2})(?:\.([0-9]{2,3}))?\]""")
+
     fun parse(lrcText: String): List<LrcLine> {
         val lines = mutableListOf<LrcLine>()
-        val regex = Regex("""\[(\d{2}):(\d{2})\.(\d{2,3})\](.*)""")
 
-        for (line in lrcText.lines()) {
-            val match = regex.find(line.trim()) ?: continue
-            val min = match.groupValues[1].toLong()
-            val sec = match.groupValues[2].toLong()
-            var ms = match.groupValues[3].toLong()
-            if (match.groupValues[3].length == 2) ms *= 10
-            val timeMs = min * 60000 + sec * 1000 + ms
-            val text = match.groupValues[4].trim()
-            if (text.isNotEmpty()) {
-                lines.add(LrcLine(timeMs, text))
+        for (raw in lrcText.lines()) {
+            val line = raw.trim()
+            if (line.isEmpty()) continue
+
+            // 行首连续出现的时间戳全部生效：`[00:01.00][00:02.00]word` 是同一句歌词
+            // 挂在两个时间点上，每个时间戳各生成一行。
+            val times = mutableListOf<Long>()
+            var index = 0
+            while (true) {
+                val match = timestamp.matchAt(line, index) ?: break
+                times.add(
+                    match.groupValues[1].toLong() * 60_000L +
+                        match.groupValues[2].toLong() * 1_000L +
+                        milliseconds(match.groupValues[3])
+                )
+                index = match.range.last + 1
+            }
+            if (times.isEmpty()) continue
+
+            // 剩余部分才是正文；行中间或末尾出现的 `[..]` 不属于行首连续时间戳，原样保留。
+            val text = line.substring(index).trim()
+            if (text.isEmpty()) continue
+            for (time in times) {
+                lines.add(LrcLine(time, text))
             }
         }
 
         return lines.sortedBy { it.timeMs }
+    }
+
+    /** 省略毫秒（`[MM:SS]`）按 0ms；两位毫秒按十毫秒展开（`03` → 30ms）。 */
+    private fun milliseconds(raw: String): Long {
+        if (raw.isEmpty()) return 0L
+        val value = raw.toLong()
+        return if (raw.length == 2) value * 10 else value
     }
 }
