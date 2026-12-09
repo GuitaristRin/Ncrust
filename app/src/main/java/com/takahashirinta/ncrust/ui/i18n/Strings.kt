@@ -36,6 +36,7 @@ data class Strings(
     val lyricsTranslationLabel: String,
     val themeSectionTitle: String,
     val themeModeSectionTitle: String,
+    val appearanceSectionTitle: String,
     val themeModeSystem: String,
     val themeModeDark: String,
     val themeModeLight: String,

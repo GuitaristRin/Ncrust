@@ -58,6 +58,7 @@ val ruRU = Strings(
     lyricsTranslationLabel = "Перевод текста",
     themeSectionTitle = "Цветовая тема",
     themeModeSectionTitle = "Режим темы",
+    appearanceSectionTitle = "Внешний вид",
     themeModeSystem = "Системный",
     themeModeDark = "Тёмная",
     themeModeLight = "Светлая",

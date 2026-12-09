@@ -1,40 +1,29 @@
 package com.takahashirinta.ncrust.ui.components
 
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.SystemUpdate
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.takahashirinta.ncrust.ui.i18n.LocalStrings
 import com.takahashirinta.ncrust.update.UpdateService
+import io.github.takahashirinta.kanesumi.controls.MetroInfoBar
+import io.github.takahashirinta.kanesumi.controls.MetroInfoBarSeverity
 import io.github.takahashirinta.kanesumi.core.theme.LocalMetroColors
-import io.github.takahashirinta.kanesumi.core.theme.MetroIcon
-import io.github.takahashirinta.kanesumi.core.theme.MetroText
 
 /**
  * 「发现新版本 X.Y.Z · 查看」横幅（用户页顶部）。
  *
- * 与登录失效横幅（[SessionExpiredBanner]）同一套视觉语言：直角、无圆角、左右贴边、
- * 主题色底 + 主题色文字。区别只在图标与语气——更新是好事，不该用警告图标。
+ * 与登录失效横幅（[SessionExpiredBanner]）同一套视觉语言：UWP InfoBar 淡底、直角、
+ * 无圆角、左右贴边。区别只在语义档——更新是好事，用 Informational 而非 Warning。
  *
  * 这一行就是「不打扰」的落点：不弹窗、不发通知，只在用户自己打开用户页时出现一行。
  */
@@ -45,30 +34,12 @@ fun UpdateAvailableBanner(
     modifier: Modifier = Modifier
 ) {
     val strings = LocalStrings.current
-    Row(
-        modifier = modifier
-            .fillMaxWidth()
-            .background(LocalMetroColors.current.primary.copy(alpha = 0.16f))
-            .clickable(onClick = onOpen)
-            .padding(horizontal = 16.dp, vertical = 10.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        MetroIcon(
-            Icons.Default.SystemUpdate,
-            contentDescription = null,
-            tint = LocalMetroColors.current.primary,
-            size = 18.dp
-        )
-        Spacer(Modifier.width(10.dp))
-        // 不设 maxLines=1：8 种语言的这句话长度差很大，宁可折行也不能被截成
-        // 「发现新版本 1.4…」——截断后用户读不到版本号。
-        MetroText(
-            strings.updateAvailableBanner(version),
-            color = LocalMetroColors.current.primary,
-            style = TextStyle(fontSize = 13.sp, fontWeight = FontWeight.Medium),
-            maxLines = 3,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.weight(1f)
+    // 2026-12-09 视觉方案：与登录失效横幅同一件 InfoBar，语义档改为 Informational
+    // ——更新是好事，不该用警告图标。整条可点（文案自带「查看」）。
+    Box(modifier.fillMaxWidth().clickable(onClick = onOpen)) {
+        MetroInfoBar(
+            message = strings.updateAvailableBanner(version),
+            severity = MetroInfoBarSeverity.Informational,
         )
     }
 }

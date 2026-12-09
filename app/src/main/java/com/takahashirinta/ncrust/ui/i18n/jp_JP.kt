@@ -58,6 +58,7 @@ val jpJP = Strings(
     lyricsTranslationLabel = "歌詞翻訳",
     themeSectionTitle = "テーマカラー",
     themeModeSectionTitle = "テーマモード",
+    appearanceSectionTitle = "外観",
     themeModeSystem = "システム",
     themeModeDark = "ダーク",
     themeModeLight = "ライト",

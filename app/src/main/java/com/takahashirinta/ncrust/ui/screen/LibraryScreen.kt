@@ -1,13 +1,7 @@
 package com.takahashirinta.ncrust.ui.screen
 
 import androidx.activity.compose.BackHandler
-import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideInHorizontally
-import androidx.compose.animation.slideOutHorizontally
-import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -49,8 +43,7 @@ import io.github.takahashirinta.kanesumi.controls.MetroProgressIndicator
 import com.takahashirinta.ncrust.ui.components.PlaylistCollectionContent
 import com.takahashirinta.ncrust.ui.components.PlaylistBatchDialog
 import com.takahashirinta.ncrust.ui.components.PlaylistConfirmDialog
-import io.github.takahashirinta.kanesumi.controls.MetroTabItem
-import io.github.takahashirinta.kanesumi.controls.MetroTabRow
+import io.github.takahashirinta.kanesumi.controls.MetroPivot
 import io.github.takahashirinta.kanesumi.core.theme.LocalMetroColors
 import io.github.takahashirinta.kanesumi.core.theme.LocalMetroTypography
 import io.github.takahashirinta.kanesumi.core.theme.MetroText
@@ -278,7 +271,7 @@ fun LibraryScreen(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .statusBarsPadding()
+                    
                     .padding(start = 16.dp, top = 20.dp, bottom = 8.dp)
             ) {
                 MetroText(
@@ -292,32 +285,14 @@ fun LibraryScreen(
                 SessionExpiredBanner(onRelogin = onRelogin)
                 Spacer(Modifier.height(4.dp))
             }
-            MetroTabRow(
-                selectedIndex = selectedCategory,
-                items = categories.map { MetroTabItem(it) },
-                onSelect = { index -> selectedCategory = index }
-            )
-
-            // Tab 切换用 AnimatedContent 做方向感知的横向滑入。
-            // 距离 1/16 屏宽（比 NavGraph 的 1/8 更轻——同页内切 tab，不应有"翻页"的重量感）；
-            // 200ms MetroDefault 曲线。向右切（index 增）新页从右入、旧页向左出；向左切反之。
-            AnimatedContent(
-                targetState = selectedCategory,
-                transitionSpec = {
-                    val goingRight = targetState > initialState
-                    val enterSign = if (goingRight) 1 else -1
-                    val exitSign = if (goingRight) -1 else 1
-                    (slideInHorizontally(
-                        animationSpec = tween(200, easing = MetroDefault),
-                        initialOffsetX = { fullWidth -> enterSign * fullWidth / 16 }
-                    ) + fadeIn(animationSpec = tween(160, easing = MetroDefault))) togetherWith
-                    (slideOutHorizontally(
-                        animationSpec = tween(200, easing = MetroDefault),
-                        targetOffsetX = { fullWidth -> exitSign * fullWidth / 16 }
-                    ) + fadeOut(animationSpec = tween(160, easing = MetroDefault)))
-                },
-                modifier = Modifier.fillMaxSize(),
-                label = "LibraryCategoryContent"
+            // 轴（Pivot，Kanesumi 2026-12-09）：标题行 + 自带 pager 的横滑页。
+            // 取代原 TabRow + AnimatedContent：分类既要点标题，也能直接横滑切；指示条
+            // 随页偏移连续滑动（库内在绘制期读 pagerState，横滑不重组页面内容）。
+            MetroPivot(
+                titles = categories,
+                modifier = Modifier.weight(1f).fillMaxWidth(),
+                initialPage = selectedCategory,
+                onPageChanged = { selectedCategory = it }
             ) { category -> when (category) {
                 0 -> {
                     Column(modifier = Modifier.fillMaxSize()) {

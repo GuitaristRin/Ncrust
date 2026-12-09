@@ -58,6 +58,7 @@ val koNK = Strings(
     lyricsTranslationLabel = "가사 번역",
     themeSectionTitle = "주제 색상",
     themeModeSectionTitle = "주제 방식",
+    appearanceSectionTitle = "겉모양",
     themeModeSystem = "체계 따르기",
     themeModeDark = "어두운 색",
     themeModeLight = "밝은 색",

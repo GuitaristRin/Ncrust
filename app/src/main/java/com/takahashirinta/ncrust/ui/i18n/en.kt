@@ -59,6 +59,7 @@ val en = Strings(
     lyricsTranslationLabel = "Lyrics Translation",
     themeSectionTitle = "Theme Color",
     themeModeSectionTitle = "Theme Mode",
+    appearanceSectionTitle = "Appearance",
     themeModeSystem = "System",
     themeModeDark = "Dark",
     themeModeLight = "Light",

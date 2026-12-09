@@ -59,6 +59,7 @@ val zhTW = Strings(
     lyricsTranslationLabel = "歌詞翻譯",
     themeSectionTitle = "裳色",
     themeModeSectionTitle = "主題模式",
+    appearanceSectionTitle = "外觀",
     themeModeSystem = "跟隨系統",
     themeModeDark = "深色",
     themeModeLight = "淺色",

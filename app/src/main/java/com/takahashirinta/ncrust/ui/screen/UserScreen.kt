@@ -24,6 +24,8 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import io.github.takahashirinta.kanesumi.anim.sokuou.rememberMetroFlingBehavior
 import io.github.takahashirinta.kanesumi.controls.MetroSelectorFlyout
+import io.github.takahashirinta.kanesumi.controls.MetroExpander
+import io.github.takahashirinta.kanesumi.controls.MetroRadioButton
 import io.github.takahashirinta.kanesumi.controls.MetroSwitch
 import io.github.takahashirinta.kanesumi.core.theme.LocalMetroColors
 import io.github.takahashirinta.kanesumi.core.theme.LocalMetroTypography
@@ -226,7 +228,7 @@ fun UserScreen(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .statusBarsPadding()
+                    
                     .padding(start = 16.dp, top = 20.dp, bottom = 8.dp)
             ) {
                 MetroText(
@@ -280,110 +282,117 @@ fun UserScreen(
             Spacer(Modifier.height(24.dp))
         }
 
-        // 音质
+        // 音质（展开器：UWP Expander 形态，默认展开——音质是高频入口）
         item {
-            SectionTitle(strings.qualitySectionTitle)
-            MetroDropdownRow(
-                label = strings.wifiQualityLabel,
-                selectedIndex = wifiQuality,
-                options = strings.qualityOptions,
-                onSelect = {
-                    wifiQuality = it
-                    prefs.edit().putInt("wifi_quality", it).apply()
-                }
-            )
-            MetroDropdownRow(
-                label = strings.mobileQualityLabel,
-                selectedIndex = mobileQuality,
-                options = strings.qualityOptions,
-                onSelect = {
-                    mobileQuality = it
-                    prefs.edit().putInt("mobile_quality", it).apply()
-                }
-            )
-            Spacer(Modifier.height(24.dp))
+            MetroExpander(
+                header = strings.qualitySectionTitle,
+                initiallyExpanded = true,
+                modifier = Modifier.padding(horizontal = 16.dp)
+            ) {
+                MetroDropdownRow(
+                    label = strings.wifiQualityLabel,
+                    selectedIndex = wifiQuality,
+                    options = strings.qualityOptions,
+                    onSelect = {
+                        wifiQuality = it
+                        prefs.edit().putInt("wifi_quality", it).apply()
+                    }
+                )
+                MetroDropdownRow(
+                    label = strings.mobileQualityLabel,
+                    selectedIndex = mobileQuality,
+                    options = strings.qualityOptions,
+                    onSelect = {
+                        mobileQuality = it
+                        prefs.edit().putInt("mobile_quality", it).apply()
+                    }
+                )
+            }
+            Spacer(Modifier.height(8.dp))
         }
 
-        // 播放
+        // 播放（展开器：默认展开——歌词翻译 / 试听策略 / 无缝播放都在这）
         item {
-            SectionTitle(strings.playbackSectionTitle)
-            // 歌词翻译开关(Spotify 式双语:原句下方小号译文)。切了立即生效,播放器常挂载无需重进。
-            SettingSwitchRow(
-                title = strings.lyricsTranslationLabel,
-                checked = lyricsTranslation,
-                onCheckedChange = {
-                    lyricsTranslation = it
-                    prefs.edit().putBoolean("lyrics_translation", it).apply()
-                    playerViewModel.setLyricsTranslation(it)
-                }
-            )
-            // 非会员遇到 VIP 歌曲：播放 45 秒试听片段（默认）或直接跳过。
-            MetroDropdownRow(
-                label = strings.trialSettingTitle,
-                selectedIndex = if (trialPlayback) 0 else 1,
-                options = listOf(strings.trialSettingPlay, strings.trialSettingSkip),
-                onSelect = { index ->
-                    trialPlayback = index == 0
-                    // 播放器每次播放都现读这个键，无需通知 ViewModel。
-                    prefs.edit().putBoolean("vip_trial_playback", trialPlayback).apply()
-                }
-            )
-            // 无缝播放：1.4.0 起降级为实验特性（默认关闭），因此排在播放区最后一位。
-            // 标题与 Switch 同行居中，描述与提示另起一行——它们不参与对齐，否则 Switch
-            // 会被顶到与描述顶部对齐，看起来像挂在描述上。
-            SettingSwitchRow(
-                title = strings.gaplessSectionTitle,
-                description = strings.gaplessDescription,
-                note = strings.gaplessBetaNote,
-                checked = gaplessEnabled,
-                onCheckedChange = {
-                    gaplessEnabled = it
-                    prefs.edit().putBoolean("gapless_playback", it).apply()
-                    // 即时生效: VM 缓存的 gaplessEnabled 不刷新的话,
-                    // 本首歌的预载状态与开关不一致, 要等下一首歌才对上
-                    playerViewModel.refreshGaplessSetting()
-                }
-            )
-            Spacer(Modifier.height(24.dp))
+            MetroExpander(
+                header = strings.playbackSectionTitle,
+                initiallyExpanded = true,
+                modifier = Modifier.padding(horizontal = 16.dp)
+            ) {
+                // 歌词翻译开关(Spotify 式双语:原句下方小号译文)。切了立即生效,播放器常挂载无需重进。
+                SettingSwitchRow(
+                    title = strings.lyricsTranslationLabel,
+                    checked = lyricsTranslation,
+                    onCheckedChange = {
+                        lyricsTranslation = it
+                        prefs.edit().putBoolean("lyrics_translation", it).apply()
+                        playerViewModel.setLyricsTranslation(it)
+                    }
+                )
+                // 非会员遇到 VIP 歌曲：播放 45 秒试听片段（默认）或直接跳过。
+                MetroDropdownRow(
+                    label = strings.trialSettingTitle,
+                    selectedIndex = if (trialPlayback) 0 else 1,
+                    options = listOf(strings.trialSettingPlay, strings.trialSettingSkip),
+                    onSelect = { index ->
+                        trialPlayback = index == 0
+                        // 播放器每次播放都现读这个键，无需通知 ViewModel。
+                        prefs.edit().putBoolean("vip_trial_playback", trialPlayback).apply()
+                    }
+                )
+                // 无缝播放：1.4.0 起降级为实验特性（默认关闭），因此排在播放区最后一位。
+                // 标题与 Switch 同行居中，描述与提示另起一行——它们不参与对齐，否则 Switch
+                // 会被顶到与描述顶部对齐，看起来像挂在描述上。
+                SettingSwitchRow(
+                    title = strings.gaplessSectionTitle,
+                    description = strings.gaplessDescription,
+                    note = strings.gaplessBetaNote,
+                    checked = gaplessEnabled,
+                    onCheckedChange = {
+                        gaplessEnabled = it
+                        prefs.edit().putBoolean("gapless_playback", it).apply()
+                        // 即时生效: VM 缓存的 gaplessEnabled 不刷新的话,
+                        // 本首歌的预载状态与开关不一致, 要等下一首歌才对上
+                        playerViewModel.refreshGaplessSetting()
+                    }
+                )
+                // 歌单管理（实验特性）与播放同属一个区：都是"播放/内容行为"。
+                val playlistManagement by PlaylistManager.enabled.collectAsState()
+                SettingSwitchRow(
+                    title = strings.playlists.experimental,
+                    description = strings.playlists.experimentalDescription,
+                    checked = playlistManagement,
+                    onCheckedChange = { PlaylistManager.setEnabled(context, it) }
+                )
+            }
+            Spacer(Modifier.height(8.dp))
         }
 
+        // 外观：主题模式 + 主题色 + 语言（展开器，默认收起——设置一次后很少再动）
         item {
-            val playlistManagement by PlaylistManager.enabled.collectAsState()
-            SettingSwitchRow(
-                title = strings.playlists.experimental,
-                description = strings.playlists.experimentalDescription,
-                checked = playlistManagement,
-                onCheckedChange = { PlaylistManager.setEnabled(context, it) }
-            )
-            Spacer(Modifier.height(24.dp))
-        }
-
-        // 外观：主题模式 + 主题色 + 语言
-        item {
-            SectionTitle(strings.themeModeSectionTitle)
-            ThemeModeSelector(
-                selected = themeMode,
-                labels = Triple(
-                    strings.themeModeSystem,
-                    strings.themeModeDark,
-                    strings.themeModeLight
-                ),
-                onSelect = onThemeModeChange
-            )
-            Spacer(Modifier.height(24.dp))
-
-            SectionTitle(strings.themeSectionTitle)
-            Box(modifier = Modifier.padding(horizontal = 16.dp)) {
+            MetroExpander(
+                header = strings.appearanceSectionTitle,
+                initiallyExpanded = false,
+                modifier = Modifier.padding(horizontal = 16.dp)
+            ) {
+                SubLabel(strings.themeModeSectionTitle)
+                ThemeModeSelector(
+                    selected = themeMode,
+                    labels = Triple(
+                        strings.themeModeSystem,
+                        strings.themeModeDark,
+                        strings.themeModeLight
+                    ),
+                    onSelect = onThemeModeChange
+                )
+                Spacer(Modifier.height(12.dp))
+                SubLabel(strings.themeSectionTitle)
                 ThemeColorSelector(
                     selectedIndex = themeIndex,
                     presets = themeColorPresets,
                     onSelect = onThemeChange
                 )
-            }
-            Spacer(Modifier.height(24.dp))
-
-            SectionTitle(strings.languageSectionTitle)
-            Box(modifier = Modifier.padding(horizontal = 16.dp)) {
+                Spacer(Modifier.height(12.dp))
+                SubLabel(strings.languageSectionTitle)
                 MetroLanguageDropdown(
                     selectedCode = selectedLanguageCode,
                     presets = languagePresets,
@@ -395,7 +404,7 @@ fun UserScreen(
                     }
                 )
             }
-            Spacer(Modifier.height(32.dp))
+            Spacer(Modifier.height(8.dp))
         }
 
         // 后台运行：跳转系统"允许后台活动 / 忽略电池优化"设置（与首次启动弹窗同一入口）。
@@ -432,33 +441,45 @@ fun UserScreen(
         }
 
         // 存储与缓存：显示当前占用，点击后弹窗确认再清除。
+        // 展开器副标题直接显示占用，收起时也能一眼看到（不必展开再找）。
         item {
-            SectionTitle(strings.storageSectionTitle)
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clickable { showClearCacheConfirm = true }
-                    .padding(horizontal = 16.dp, vertical = 14.dp),
-                verticalAlignment = Alignment.CenterVertically
+            MetroExpander(
+                header = strings.storageSectionTitle,
+                subtitle = strings.cacheSizeLabel(cacheSize),
+                initiallyExpanded = false,
+                modifier = Modifier.padding(horizontal = 16.dp)
             ) {
-                MetroText(
-                    strings.cacheSizeLabel(cacheSize),
-                    color = LocalMetroColors.current.onBackground,
-                    style = TextStyle(fontSize = 15.sp),
-                    modifier = Modifier.weight(1f)
-                )
-                MetroText(
-                    strings.clearCache,
-                    color = LocalMetroColors.current.primary,
-                    style = TextStyle(fontSize = 15.sp)
-                )
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable { showClearCacheConfirm = true }
+                        .padding(vertical = 14.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    MetroText(
+                        strings.clearCache,
+                        color = LocalMetroColors.current.primary,
+                        style = TextStyle(fontSize = 15.sp),
+                        modifier = Modifier.weight(1f)
+                    )
+                    MetroIcon(
+                        Icons.Default.ChevronRight,
+                        contentDescription = null,
+                        tint = LocalMetroColors.current.onSurfaceVariant,
+                        size = 20.dp,
+                    )
+                }
             }
-            Spacer(Modifier.height(32.dp))
+            Spacer(Modifier.height(8.dp))
         }
 
         // 更新：自动检查开关（默认开）+ 手动检查入口（手动不受 24 小时限制）。
         item {
-            SectionTitle(strings.updateSectionTitle)
+            MetroExpander(
+                header = strings.updateSectionTitle,
+                initiallyExpanded = false,
+                modifier = Modifier.padding(horizontal = 16.dp)
+            ) {
             SettingSwitchRow(
                 title = strings.updateAutoCheckTitle,
                 description = strings.updateAutoCheckDescription,
@@ -472,7 +493,7 @@ fun UserScreen(
                 modifier = Modifier
                     .fillMaxWidth()
                     .clickable(enabled = !updateState.checking, onClick = manualUpdateCheck)
-                    .padding(horizontal = 16.dp, vertical = 14.dp),
+                    .padding(vertical = 14.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 MetroText(
@@ -487,7 +508,8 @@ fun UserScreen(
                     style = TextStyle(fontSize = 13.sp)
                 )
             }
-            Spacer(Modifier.height(32.dp))
+            }
+            Spacer(Modifier.height(8.dp))
         }
 
         // 关于：单行条目，右侧带箭头。
@@ -605,14 +627,14 @@ private fun ProfileBlock(
     }
 }
 
-/** Groove 风分区标题：16sp semi-bold、上留白 4dp、左 16dp。 */
+/** 展开器内部的子标题（主题模式 / 主题色 / 显示语言）：13sp 次级色，不抢展开器表头。 */
 @Composable
-private fun SectionTitle(text: String) {
+private fun SubLabel(text: String) {
     MetroText(
         text,
-        color = LocalMetroColors.current.onBackground,
-        style = TextStyle(fontSize = 16.sp, fontWeight = FontWeight.SemiBold),
-        modifier = Modifier.padding(start = 16.dp, top = 4.dp, bottom = 8.dp)
+        color = LocalMetroColors.current.onSurfaceVariant,
+        style = LocalMetroTypography.current.label,
+        modifier = Modifier.padding(top = 4.dp, bottom = 8.dp)
     )
 }
 
@@ -633,7 +655,7 @@ private fun SettingSwitchRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 12.dp),
+            .padding(vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         MetroText(
@@ -652,7 +674,7 @@ private fun SettingSwitchRow(
             style = LocalMetroTypography.current.caption,
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(start = 16.dp, end = 16.dp, bottom = 4.dp)
+                .padding(bottom = 4.dp)
         )
     }
     if (note != null) {
@@ -662,12 +684,17 @@ private fun SettingSwitchRow(
             style = LocalMetroTypography.current.caption,
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(start = 16.dp, end = 16.dp, bottom = 4.dp)
+                .padding(bottom = 4.dp)
         )
     }
 }
 
-/** 主题模式三选一：跟随系统 / 深色 / 浅色。 */
+/**
+ * 主题模式三选一：跟随系统 / 深色 / 浅色。
+ *
+ * 2026-12-09 视觉方案：换成 UWP 单选（Kanesumi `MetroRadioButton`，环 + 内点），
+ * 取代原来的三颗描边方块按钮 —— 单选语义用控件本身表达，不做视觉臆断。
+ */
 @Composable
 private fun ThemeModeSelector(
     selected: ThemeMode,
@@ -679,39 +706,14 @@ private fun ThemeModeSelector(
         ThemeMode.DARK to labels.second,
         ThemeMode.LIGHT to labels.third
     )
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 16.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp)
-    ) {
+    Column(modifier = Modifier.fillMaxWidth()) {
         options.forEach { (mode, label) ->
-            val active = mode == selected
-            Box(
-                modifier = Modifier
-                    .weight(1f)
-                    .border(
-                        1.dp,
-                        if (active) LocalMetroColors.current.primary
-                        else LocalMetroColors.current.divider
-                    )
-                    .background(
-                        if (active) LocalMetroColors.current.primary.copy(alpha = 0.14f)
-                        else Color.Transparent
-                    )
-                    .clickable { onSelect(mode) }
-                    .padding(vertical = 10.dp),
-                contentAlignment = Alignment.Center
-            ) {
-                MetroText(
-                    label,
-                    color = if (active) LocalMetroColors.current.primary
-                    else LocalMetroColors.current.onSurfaceVariant,
-                    style = TextStyle(fontSize = 14.sp),
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-            }
+            MetroRadioButton(
+                selected = mode == selected,
+                onClick = { onSelect(mode) },
+                label = label,
+                modifier = Modifier.fillMaxWidth(),
+            )
         }
     }
 }
@@ -775,7 +777,7 @@ private fun MetroDropdownRow(
             modifier = Modifier
                 .fillMaxWidth()
                 .clickable { expanded = true }
-                .padding(horizontal = 16.dp, vertical = 12.dp),
+                .padding(vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             MetroText(

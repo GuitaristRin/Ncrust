@@ -214,7 +214,7 @@ fun HomeScreen(
                         Column(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .statusBarsPadding()
+                                
                                 .padding(start = 16.dp, top = 20.dp, bottom = 8.dp)
                         ) {
                             MetroText(
@@ -223,7 +223,7 @@ fun HomeScreen(
                                 style = LocalMetroTypography.current.pageHeading,
                             )
                         }
-                        Spacer(Modifier.height(12.dp))
+                        Spacer(Modifier.height(4.dp))
                     }
 
                     // 登录失效横幅：放在页头之下、内容之上（列表第一个内容项），点击进登录流程。
@@ -265,7 +265,7 @@ fun HomeScreen(
                         }
                         item(span = { GridItemSpan(maxLineSpan) }) {
                             LazyRow(
-                                modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+                                modifier = Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.spacedBy(2.dp),
                                 contentPadding = PaddingValues(horizontal = 0.dp),
                                 flingBehavior = rememberMetroFlingBehavior()
@@ -279,7 +279,6 @@ fun HomeScreen(
                                 }
                             }
                         }
-                        item(span = { GridItemSpan(maxLineSpan) }) { Spacer(Modifier.height(16.dp)) }
                     }
 
                     // 推荐歌单：横滑大 tile。私人 FM 电台卡**常驻首位**——
@@ -290,7 +289,7 @@ fun HomeScreen(
                         }
                         item(span = { GridItemSpan(maxLineSpan) }) {
                             LazyRow(
-                                modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+                                modifier = Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.spacedBy(2.dp),
                                 flingBehavior = rememberMetroFlingBehavior()
                             ) {
@@ -314,14 +313,12 @@ fun HomeScreen(
                                 }
                             }
                         }
-                        item(span = { GridItemSpan(maxLineSpan) }) { Spacer(Modifier.height(16.dp)) }
                     }
 
                     // 新歌：宽屏自适应栅格（多列方封面），手机保持整行列表。
                     item(span = { GridItemSpan(maxLineSpan) }) {
                         SectionHeader(title = strings.newSongsTitle)
                     }
-                    item(span = { GridItemSpan(maxLineSpan) }) { Spacer(Modifier.height(6.dp)) }
                     items(
                         items = newSongs,
                         key = { it.id },
@@ -348,7 +345,13 @@ fun HomeScreen(
     }
 }
 
-/** 分区标题：中字号 Regular，左对齐 16dp；右侧可选"播放全部"按钮 + 自定义动作。 */
+/**
+ * 分区标题：Kanesumi 枢纽（Hub）版式 —— subtitle 20sp Regular、左对齐 16dp、
+ * 上留白 24dp / 下留白 8dp；右侧可选"播放全部"按钮 + 自定义动作。
+ *
+ * 2026-12-09 视觉方案：标题从 title(24sp) 降到 subtitle(20sp)，让页头（34sp）与
+ * 内容层级拉开；24dp/8dp 的节奏与 Kanesumi `metroHubSection` 一致。
+ */
 @Composable
 private fun SectionHeader(
     title: String,
@@ -356,13 +359,15 @@ private fun SectionHeader(
     actions: @Composable RowScope.() -> Unit = {}
 ) {
     Row(
-        modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp),
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(start = 16.dp, end = 8.dp, top = 24.dp, bottom = 8.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         MetroText(
             title,
             color = LocalMetroColors.current.onBackground,
-            style = LocalMetroTypography.current.title,
+            style = LocalMetroTypography.current.subtitle,
             modifier = Modifier.weight(1f)
         )
         actions()

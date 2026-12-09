@@ -9,9 +9,6 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.runtime.DisposableEffect
-import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.foundation.text.KeyboardActions
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.PlaylistAdd
 import androidx.compose.material.icons.automirrored.filled.PlaylistPlay
@@ -24,7 +21,6 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
@@ -32,7 +28,6 @@ import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Constraints
@@ -57,14 +52,15 @@ import com.takahashirinta.ncrust.ui.components.SongCard
 import com.takahashirinta.ncrust.ui.components.SongCardStyle
 import com.takahashirinta.ncrust.ui.components.SongMenuAction
 import com.takahashirinta.ncrust.ui.i18n.LocalStrings
-import com.takahashirinta.ncrust.ui.theme.desaturateColor
 import com.takahashirinta.ncrust.ui.theme.themeColorForIndex
 import com.takahashirinta.ncrust.ui.viewmodel.SearchViewModel
 import io.github.takahashirinta.kanesumi.anim.sokuou.SokuouTweens
 import io.github.takahashirinta.kanesumi.anim.sokuou.rememberMetroFlingBehavior
 import io.github.takahashirinta.kanesumi.controls.MetroDropdownMenu
 import io.github.takahashirinta.kanesumi.controls.MetroDropdownMenuItem
+import io.github.takahashirinta.kanesumi.controls.MetroAutoSuggestBox
 import io.github.takahashirinta.kanesumi.controls.MetroIconButton
+import io.github.takahashirinta.kanesumi.controls.metroSuggest
 import io.github.takahashirinta.kanesumi.controls.MetroProgressIndicator
 import io.github.takahashirinta.kanesumi.controls.MetroTabItem
 import io.github.takahashirinta.kanesumi.controls.MetroTabRow
@@ -105,10 +101,6 @@ fun SearchScreen(
     val categories = listOf(strings.searchCategoryTracks, strings.searchCategoryAlbums, strings.searchCategoryArtists, strings.searchCategoryPlaylists)
 
     val currentThemeColor = themeColorForIndex(themeIndex)
-    val desaturatedFill = desaturateColor(
-        currentThemeColor,
-        darkTheme = LocalMetroColors.current.background.luminance() < 0.5f
-    )
 
     // 键盘治理: 点结果进详情/切 tab 后键盘不该还浮着
     val keyboard = LocalSoftwareKeyboardController.current
@@ -145,61 +137,65 @@ fun SearchScreen(
     Box(modifier = Modifier.fillMaxSize()) {
         // 背景由 MainScreen 外层 Box 统一填充，此处不重复画一层
         Column(modifier = Modifier.fillMaxSize()) {
-            // Search input
-            // BasicTextField 本身没有 M3 TextField 的隐式 56dp min-height 与内 padding，
-            // 得手动在 decorationBox 里补齐——heightIn(min=56.dp) 保住触控区高度，内容
-            // 纵向居中、左右 16dp 内边距对齐 M3 视觉。否则搜索框会塌成一条 20dp 高的
-            // 细条，看着像被压扁的 Chip。
-            Box(
+            // 页头：与其他主页面同一 34sp 节奏（系统栏由 MainScreen 统一 padding）。
+            Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 8.dp)
-                    .background(desaturatedFill)
+                    .padding(start = 16.dp, top = 20.dp, bottom = 4.dp)
             ) {
-                BasicTextField(
+                MetroText(
+                    strings.tabSearch,
+                    color = LocalMetroColors.current.onBackground,
+                    style = LocalMetroTypography.current.pageHeading,
+                )
+            }
+            // Search input（2026-12-09 视觉方案：UWP AutoSuggestBox 形态）。
+            // 建议就地展开、点选回填，不做浮层——浮层在真机上会和输入法争高度。
+            // 历史条目名当建议源，保留原有 500ms 防抖实时搜索行为不变。
+            val suggestionSource = remember(songHistory, albumHistory, artistHistory, playlistHistory) {
+                buildList {
+                    addAll(songHistory.map { it.title })
+                    addAll(albumHistory.map { it.title })
+                    addAll(artistHistory.map { it.title })
+                    addAll(playlistHistory.map { it.title })
+                }.distinct()
+            }
+            val suggestions = remember(query, suggestionSource) {
+                if (query.isBlank()) emptyList() else metroSuggest(query, suggestionSource, limit = 5)
+            }
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                MetroAutoSuggestBox(
                     value = query,
                     onValueChange = { viewModel.onQueryChanged(it) },
-                    modifier = Modifier.fillMaxWidth(),
-                    singleLine = true,
-                    keyboardActions = KeyboardActions(onDone = { dismissKeyboard() }),
-                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
-                    textStyle = TextStyle(color = LocalMetroColors.current.onBackground, fontSize = 18.sp),
-                    cursorBrush = SolidColor(LocalMetroColors.current.onBackground),
-                    decorationBox = { innerTextField ->
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .heightIn(min = 56.dp)
-                                .padding(horizontal = 16.dp),
-                            contentAlignment = Alignment.CenterStart
-                        ) {
-                            if (query.isEmpty()) {
-                                MetroText(
-                                    text = strings.searchPlaceholder,
-                                    color = LocalMetroColors.current.onBackground.copy(alpha = 0.5f),
-                                    style = TextStyle(fontSize = 18.sp),
-                                )
-                            }
-                            innerTextField()
-                            Row(
-                                modifier = Modifier.align(Alignment.CenterEnd),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                if (isLoading) MetroProgressIndicator(
-                                    size = 24.dp,
-                                    color = currentThemeColor,
-                                )
-                                if (query.isNotEmpty()) MetroIconButton(onClick = { viewModel.clearQuery() }) {
-                                    MetroIcon(
-                                        imageVector = Icons.Default.Clear,
-                                        contentDescription = strings.clearSearchButton,
-                                        tint = LocalMetroColors.current.onBackground.copy(alpha = 0.7f),
-                                    )
-                                }
-                            }
-                        }
-                    }
+                    suggestions = suggestions,
+                    onSuggestionChosen = { chosen ->
+                        viewModel.onQueryChanged(chosen)
+                        dismissKeyboard()
+                    },
+                    placeholder = strings.searchPlaceholder,
+                    modifier = Modifier.weight(1f),
                 )
+                if (isLoading) {
+                    MetroProgressIndicator(
+                        size = 24.dp,
+                        color = currentThemeColor,
+                        modifier = Modifier.padding(start = 8.dp),
+                    )
+                }
+                if (query.isNotEmpty()) {
+                    MetroIconButton(onClick = { viewModel.clearQuery() }) {
+                        MetroIcon(
+                            imageVector = Icons.Default.Clear,
+                            contentDescription = strings.clearSearchButton,
+                            tint = LocalMetroColors.current.onBackground.copy(alpha = 0.7f),
+                        )
+                    }
+                }
             }
 
             // 三态过渡：History（有历史时空 query）/ Results（输入非空）/ Empty（空 query 无历史）。

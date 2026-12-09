@@ -57,6 +57,7 @@ val jpMY = Strings(
     lyricsTranslationLabel = "歌詞 翻訳",
     themeSectionTitle = "主題色",
     themeModeSectionTitle = "主題 様",
+    appearanceSectionTitle = "外觀",
     themeModeSystem = "系統 隨",
     themeModeDark = "暗",
     themeModeLight = "明",
