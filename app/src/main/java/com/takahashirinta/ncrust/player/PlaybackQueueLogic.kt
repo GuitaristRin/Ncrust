@@ -41,6 +41,104 @@ object PlaybackQueueLogic {
     }
 
     /**
+     * 手动「下一首 / 上一首」的落点。
+     *
+     * 与 [advanceIndex] 分开的原因：单曲循环只在**自然结束**时重复当前曲，手动下一首仍然
+     * 前进；把两件事塞进一个函数会让 `natural` 这个布尔值从"分支条件"变成"模式开关"，
+     * 也是 #42 里手动/自然两条路径互相污染的老问题。
+     *
+     * 落点抽成纯值类型后，界面（MainScreen）与后台（PlaybackService 的兜底推进）走同一份
+     * 判定，`spec/fixtures/queue` 的 `next` / `previous` 用例可以直接钉住它。
+     */
+    sealed interface Step {
+        /** 播 [index]；[shuffledPosition] >= 0 表示同时把乱序游标移到该位置。 */
+        data class Play(val index: Int, val shuffledPosition: Int = -1) : Step
+
+        /** SHUFFLE 一轮已经走完：调用方生成新的乱序表并播它的首曲。 */
+        data object NewShuffleRound : Step
+
+        /** 回到当前曲开头（SINGLE 的「上一首」）。不重新取链，等价于播放器 `seekTo(0)`。 */
+        data object Restart : Step
+
+        /** 重新播一遍当前曲（SINGLE 自然结束的单曲循环）。 */
+        data object Repeat : Step
+
+        /** 队尾且 LINE：停下，保持末曲索引。 */
+        data object Stop : Step
+
+        /** 队尾且 INFINITY：交给 FM / 相似歌曲续播。 */
+        data object Continue : Step
+
+        /** 没有可去的曲目（空队列、索引非法、INFINITY 回退、乱序表首位回退）。 */
+        data object None : Step
+    }
+
+    /**
+     * 「下一首」该落到哪里。自然结束与手动下一首只在 SINGLE 上不同，其余模式完全一致。
+     *
+     * [natural] = true 时 SINGLE 返回 [Step.Repeat]；手动则返回下一首（单曲队列回到自己）。
+     */
+    fun stepNext(
+        queue: List<SongItem>,
+        currentIndex: Int,
+        mode: Int,
+        shuffledIndices: List<Int> = emptyList(),
+        shuffledPosition: Int = 0,
+        natural: Boolean = false
+    ): Step {
+        if (queue.isEmpty() || currentIndex !in queue.indices) return Step.None
+        return when (mode) {
+            QueueModes.SINGLE ->
+                if (natural) Step.Repeat else Step.Play((currentIndex + 1) % queue.size)
+            QueueModes.SHUFFLE -> {
+                if (shuffledIndices.isEmpty() || shuffledPosition >= shuffledIndices.size - 1) {
+                    Step.NewShuffleRound
+                } else {
+                    val nextPos = shuffledPosition + 1
+                    val index = shuffledIndices.getOrElse(nextPos) { -1 }
+                    if (index in queue.indices) Step.Play(index, nextPos) else Step.NewShuffleRound
+                }
+            }
+            QueueModes.LINE ->
+                if (currentIndex < queue.size - 1) Step.Play(currentIndex + 1) else Step.Stop
+            QueueModes.INFINITY ->
+                if (currentIndex < queue.size - 1) Step.Play(currentIndex + 1) else Step.Continue
+            // CYCLE: 队尾回绕队首；单曲队列也走这里（重播自己）
+            else -> Step.Play(if (currentIndex < queue.size - 1) currentIndex + 1 else 0)
+        }
+    }
+
+    /**
+     * 「上一首」该落到哪里。
+     *
+     * INFINITY（私人 FM / 相似无限）不可回退，返回 [Step.None]——与界面上禁用上一首一致，
+     * 不能悄悄退化成"上一首猜一首"。
+     */
+    fun stepPrevious(
+        queue: List<SongItem>,
+        currentIndex: Int,
+        mode: Int,
+        shuffledIndices: List<Int> = emptyList(),
+        shuffledPosition: Int = 0
+    ): Step {
+        if (queue.isEmpty() || currentIndex !in queue.indices) return Step.None
+        if (mode == QueueModes.INFINITY) return Step.None
+        return when (mode) {
+            QueueModes.SINGLE -> Step.Restart
+            QueueModes.SHUFFLE -> {
+                if (shuffledPosition <= 0) {
+                    Step.None
+                } else {
+                    val pos = shuffledPosition - 1
+                    val index = shuffledIndices.getOrElse(pos) { -1 }
+                    if (index in queue.indices) Step.Play(index, pos) else Step.None
+                }
+            }
+            else -> Step.Play(if (currentIndex > 0) currentIndex - 1 else queue.size - 1)
+        }
+    }
+
+    /**
      * 把播放器回报的 [actualSongId] 映射回应用队列索引。
      * 映射不到（队列被外部替换/歌曲已移除）时退回 [fallbackIndex]，并夹到合法范围。
      */

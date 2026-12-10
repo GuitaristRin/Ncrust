@@ -708,63 +708,52 @@ fun MainScreen(
         }
     }
 
+    /**
+     * 手动 / 自然结束的「下一首」。模式判定已抽到 [PlaybackQueueLogic.stepNext]——后台兜底
+     * （PlaybackService 在没有界面时自己推进）用的是同一个函数，两条路径不会各算一套。
+     */
     fun playNext(natural: Boolean = false) {
         if (playbackQueue.isEmpty()) return
-        when (playMode) {
-            QueueModes.SINGLE -> playFromQueue(PlaybackQueueLogic.advanceIndex(playbackQueue.size, currentQueueIndex, playMode, natural))
-            QueueModes.SHUFFLE -> {
-                if (shuffledIndices.isEmpty() || shuffledPosition >= shuffledIndices.size - 1) {
-                    // 乱序一轮播完后按"下一首": 生成**全新**乱序并播新序列首曲。
-                    // 旧实现把当前曲固定为下一项(shuffledIndices[0]=current),
-                    // 队列尾按下一首=重播当前曲, 观感就是"单曲循环/进度跳回开头"。
-                    playFromQueue(consumeShuffleRound())
-                } else {
-                    shuffledPosition++
-                    playFromQueue(shuffledIndices[shuffledPosition])
-                }
+        val step = PlaybackQueueLogic.stepNext(
+            playbackQueue, currentQueueIndex, playMode, shuffledIndices, shuffledPosition, natural
+        )
+        Log.d("MainScreen", "playNext natural=$natural mode=$playMode index=$currentQueueIndex step=$step")
+        when (step) {
+            is PlaybackQueueLogic.Step.Play -> {
+                if (step.shuffledPosition >= 0) shuffledPosition = step.shuffledPosition
+                playFromQueue(step.index)
             }
-            QueueModes.LINE -> {
-                // 保留真实末曲与索引，暂停后可显式重播。
-                if (currentQueueIndex < playbackQueue.size - 1) {
-                    playFromQueue(currentQueueIndex + 1)
-                } else {
-                    persistSession()
-                    playerViewModel.pausePlayback()
-                }
+            // 乱序一轮播完后按"下一首": 生成**全新**乱序并播新序列首曲。
+            // 旧实现把当前曲固定为下一项(shuffledIndices[0]=current),
+            // 队列尾按下一首=重播当前曲, 观感就是"单曲循环/进度跳回开头"。
+            PlaybackQueueLogic.Step.NewShuffleRound -> playFromQueue(consumeShuffleRound())
+            PlaybackQueueLogic.Step.Repeat -> playFromQueue(currentQueueIndex)
+            // LINE 到队尾：保留真实末曲与索引，暂停后可显式重播。
+            PlaybackQueueLogic.Step.Stop -> {
+                persistSession()
+                playerViewModel.pausePlayback()
             }
-            QueueModes.INFINITY -> {
-                // 队列尾 → FM 电台式相似歌曲续播
-                if (currentQueueIndex < playbackQueue.size - 1) {
-                    playFromQueue(currentQueueIndex + 1)
-                } else {
-                    launchInfinity()
-                }
-            }
-            else -> { // CYCLE
-                if (currentQueueIndex < playbackQueue.size - 1) {
-                    playFromQueue(currentQueueIndex + 1)
-                } else {
-                    playFromQueue(0)
-                }
-            }
+            // INFINITY 到队尾：FM 电台式相似歌曲续播。
+            PlaybackQueueLogic.Step.Continue -> launchInfinity()
+            PlaybackQueueLogic.Step.Restart,
+            PlaybackQueueLogic.Step.None -> Unit
         }
     }
 
     fun playPrevious() {
         if (playbackQueue.isEmpty()) return
-        // FM 电台(INFINITY)不可回退：上一首禁用
-        if (playMode == QueueModes.INFINITY) return
-        when (playMode) {
-            QueueModes.SINGLE -> playerViewModel.seekTo(0)
-            QueueModes.SHUFFLE -> {
-                if (shuffledPosition > 0) {
-                    shuffledPosition--
-                    playFromQueue(shuffledIndices[shuffledPosition])
-                }
+        val step = PlaybackQueueLogic.stepPrevious(
+            playbackQueue, currentQueueIndex, playMode, shuffledIndices, shuffledPosition
+        )
+        Log.d("MainScreen", "playPrevious mode=$playMode index=$currentQueueIndex step=$step")
+        when (step) {
+            is PlaybackQueueLogic.Step.Play -> {
+                if (step.shuffledPosition >= 0) shuffledPosition = step.shuffledPosition
+                playFromQueue(step.index)
             }
-            else -> playFromQueue(
-                if (currentQueueIndex > 0) currentQueueIndex - 1 else playbackQueue.size - 1
-            )
+            // SINGLE 的上一首 = 回到本曲开头，不重新取链（旧实现即 seekTo(0)）。
+            PlaybackQueueLogic.Step.Restart -> playerViewModel.seekTo(0)
+            else -> Unit
         }
     }
 

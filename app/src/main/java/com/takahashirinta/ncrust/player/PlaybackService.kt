@@ -4,9 +4,12 @@ import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
+import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.drawable.BitmapDrawable
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
 import android.os.Build
 import android.os.Bundle
 import android.os.IBinder
@@ -85,6 +88,7 @@ class PlaybackService : MediaLibraryService() {
     private var artworkGeneration = 0
 
     companion object {
+        private const val TAG = "PlaybackService"
         // 车机浏览树节点 id。
         const val ROOT_ID = "ncrust_root"
         const val DAILY_ID = "ncrust_daily"
@@ -200,11 +204,26 @@ class PlaybackService : MediaLibraryService() {
                         MediaSessionCompat.FLAG_HANDLES_TRANSPORT_CONTROLS
             )
             setCallback(object : MediaSessionCompat.Callback() {
-                override fun onPlay() { resumePlayback() }
-                override fun onPause() { player.pause() }
-                override fun onSkipToNext() { onPlaybackNext?.invoke() }
-                override fun onSkipToPrevious() { onPlaybackPrevious?.invoke() }
-                override fun onSeekTo(pos: Long) { player.seekTo(pos) }
+                override fun onPlay() {
+                    Log.d(TAG, "media command play (legacy session)")
+                    resumePlayback()
+                }
+                override fun onPause() {
+                    Log.d(TAG, "media command pause (legacy session) playing=${player.isPlaying}")
+                    player.pause()
+                }
+                override fun onSkipToNext() {
+                    Log.d(TAG, "media command next (legacy session)")
+                    navigateNext()
+                }
+                override fun onSkipToPrevious() {
+                    Log.d(TAG, "media command previous (legacy session)")
+                    navigatePrevious()
+                }
+                override fun onSeekTo(pos: Long) {
+                    Log.d(TAG, "media command seekTo=$pos (legacy session)")
+                    player.seekTo(pos)
+                }
             })
             isActive = true
         }
@@ -392,8 +411,8 @@ class PlaybackService : MediaLibraryService() {
                 val pos = intent.getLongExtra("position", 0L)
                 player.seekTo(pos)
             }
-            "previous" -> onPlaybackPrevious?.invoke()
-            "next" -> onPlaybackNext?.invoke()
+            "previous" -> navigatePrevious()
+            "next" -> navigateNext()
         }
 
         val url = intent?.getStringExtra("url")
@@ -444,11 +463,13 @@ class PlaybackService : MediaLibraryService() {
             @Player.Command playerCommand: Int
         ): Int = when (playerCommand) {
             Player.COMMAND_SEEK_TO_NEXT, Player.COMMAND_SEEK_TO_NEXT_MEDIA_ITEM -> {
-                onPlaybackNext?.invoke()
+                Log.d(TAG, "media command next (media3 session pkg=${controller.packageName})")
+                navigateNext()
                 SessionResult.RESULT_SUCCESS
             }
             Player.COMMAND_SEEK_TO_PREVIOUS, Player.COMMAND_SEEK_TO_PREVIOUS_MEDIA_ITEM -> {
-                onPlaybackPrevious?.invoke()
+                Log.d(TAG, "media command previous (media3 session pkg=${controller.packageName})")
+                navigatePrevious()
                 SessionResult.RESULT_SUCCESS
             }
             else -> super.onPlayerCommandRequest(session, controller, playerCommand)
@@ -545,7 +566,20 @@ class PlaybackService : MediaLibraryService() {
     private fun currentQualityLevel(): String {
         val prefs = getSharedPreferences("ncrust_settings", 0)
         val levels = listOf("standard", "higher", "exhigh", "lossless", "hires", "jyeffect", "dolby")
-        return levels.getOrElse(prefs.getInt("wifi_quality", 3)) { "lossless" }
+        // 与 PlayerViewModel.playSong 一致：Wi-Fi 与移动网络各自一套档位偏好。
+        // 后台兜底推进走的也是这条路，不能只在 Wi-Fi 档位上取。
+        return if (isOnWifi()) {
+            levels.getOrElse(prefs.getInt("wifi_quality", 3)) { "lossless" }
+        } else {
+            levels.getOrElse(prefs.getInt("mobile_quality", 1)) { "higher" }
+        }
+    }
+
+    private fun isOnWifi(): Boolean {
+        val cm = getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
+            ?: return true
+        return cm.getNetworkCapabilities(cm.activeNetwork)
+            ?.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) == true
     }
 
     /**
@@ -574,6 +608,122 @@ class PlaybackService : MediaLibraryService() {
         player.setMediaItem(mediaItem)
         player.prepare()
         player.playWhenReady = true
+    }
+
+    // ---------- 系统媒体控件：下一首 / 上一首 ----------
+
+    /**
+     * 系统媒体控件（通知栏、锁屏、蓝牙 AVRCP、车机、耳机线控）送来的「下一首」。
+     *
+     * 有界面时交给 MainScreen 的队列推进（它才知道当前队列、播放模式、FM 续播与
+     * 快照/通知等界面态）；界面已经不在了（Activity 在后台被系统回收 →
+     * [com.takahashirinta.ncrust.ui.viewmodel.PlayerViewModel.onCleared] 清空全部回调）
+     * 就走 [backgroundNavigate] 用落盘会话自己推进。
+     *
+     * 旧实现在回调为 null 时直接 `?.invoke()`，按键被静默吞掉而播放仍在前台服务里继续——
+     * 这正是 issue #36「后台下一首没反应」最直接的一种解释：命令到了，能落地的人不在了。
+     */
+    private fun navigateNext() = navigate(forward = true)
+
+    private fun navigatePrevious() = navigate(forward = false)
+
+    private fun navigate(forward: Boolean) {
+        val callback = if (forward) onPlaybackNext else onPlaybackPrevious
+        if (callback != null) {
+            Log.d(TAG, "navigate ${if (forward) "next" else "previous"} -> ui")
+            callback.invoke()
+            return
+        }
+        Log.d(TAG, "navigate ${if (forward) "next" else "previous"} -> background (no ui callback)")
+        backgroundNavigate(forward)
+    }
+
+    /**
+     * 没有界面时自己推进队列：会话（队列 + 索引 + 模式 + 乱序表）是整块落盘的，判定复用
+     * [PlaybackQueueLogic.stepNext] / [PlaybackQueueLogic.stepPrevious]，与界面走同一份规则。
+     *
+     * 已知的能力缺口，都是"没有界面就拿不到"的东西，选择降级而不是假装成功：
+     *  - INFINITY 到队尾无处续播（续播要调 FM / 相似歌曲接口并由界面接管队列）→ 暂停；
+     *  - 不再触发界面侧的预载、播放快照与 FM 标记变化；下次回到界面后由会话恢复对齐。
+     */
+    private fun backgroundNavigate(forward: Boolean) {
+        scope.launch {
+            val session = PlaybackStateManager.getSession(this@PlaybackService)
+            if (session == null || session.queue.isEmpty()) {
+                Log.d(TAG, "background navigate: no session, ignored")
+                return@launch
+            }
+            val index = PlaybackQueueLogic.resolveCurrentIndex(
+                session.queue, currentSongIdFromPlayer(), session.queueIndex
+            )
+            var shuffledIndices = session.shuffledIndices
+            var shuffledPosition = session.shuffledPosition
+            val step = if (forward) {
+                PlaybackQueueLogic.stepNext(
+                    session.queue, index, session.playMode, shuffledIndices, shuffledPosition
+                )
+            } else {
+                PlaybackQueueLogic.stepPrevious(
+                    session.queue, index, session.playMode, shuffledIndices, shuffledPosition
+                )
+            }
+            Log.d(TAG, "background navigate forward=$forward mode=${session.playMode} index=$index step=$step")
+
+            val targetIndex = when (step) {
+                is PlaybackQueueLogic.Step.Play -> {
+                    if (step.shuffledPosition >= 0) shuffledPosition = step.shuffledPosition
+                    step.index
+                }
+                PlaybackQueueLogic.Step.NewShuffleRound -> {
+                    val round = PlaybackQueueLogic.newShuffleRound(session.queue.size, index)
+                    if (round.isEmpty()) return@launch
+                    shuffledIndices = round
+                    shuffledPosition = 0
+                    round.first()
+                }
+                PlaybackQueueLogic.Step.Repeat -> index
+                PlaybackQueueLogic.Step.Restart -> {
+                    player.seekTo(0)
+                    return@launch
+                }
+                // LINE 到队尾 / INFINITY 到队尾（无界面无法续播）：保持末曲并暂停。
+                PlaybackQueueLogic.Step.Stop, PlaybackQueueLogic.Step.Continue -> {
+                    PlaybackStateManager.saveSession(
+                        this@PlaybackService, session.copy(queueIndex = index)
+                    )
+                    player.pause()
+                    return@launch
+                }
+                PlaybackQueueLogic.Step.None -> return@launch
+            }
+
+            val song = session.queue.getOrNull(targetIndex)
+            if (song == null) {
+                Log.w(TAG, "background navigate: target $targetIndex out of range")
+                return@launch
+            }
+            val title = song.name
+            val artist = song.artists?.joinToString("/") { it.name } ?: ""
+            val artwork = song.album?.picUrl ?: ""
+            val result = runCatching { SongUrlFetcher.fetch(song.id, currentQualityLevel(), song.privilege) }
+                .getOrNull()
+            val url = result?.url
+            if (url == null) {
+                Log.w(TAG, "background navigate: songId=${song.id} has no playable url, keep current")
+                return@launch
+            }
+            // 先落盘索引再起播：播放器 setMediaItem 之后 onMediaItemTransition 会把
+            // "真正在响的歌"写回单曲状态，两者指向同一首。
+            PlaybackStateManager.saveSession(
+                this@PlaybackService,
+                session.copy(
+                    queueIndex = targetIndex,
+                    shuffledIndices = shuffledIndices,
+                    shuffledPosition = shuffledPosition
+                )
+            )
+            playUrl(url, song.id, title, artist, artwork)
+        }
     }
 
     /**
