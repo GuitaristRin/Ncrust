@@ -28,6 +28,12 @@ namespace Ncrust.Core.Account
         /// <summary>回前台复核的最小间隔，规格写死 30 分钟。</summary>
         public static readonly TimeSpan RecheckInterval = TimeSpan.FromMinutes(30);
 
+        /// <summary>`account/get` 连续多少次明确失效才算「确已失效」，才允许清掉持久化 cookie。</summary>
+        public const int ExpiryConfirmations = 2;
+
+        /// <summary>301 之后立刻复核的最小间隔：一次请求风暴里的连续 301 只触发一次复核。</summary>
+        public static readonly TimeSpan ExpiryRecheckMinInterval = TimeSpan.FromMinutes(1);
+
         private readonly NcmHttp _http;
         private readonly ICredentialStore _credentials;
         private readonly ISettingsStore _settings;
@@ -36,6 +42,12 @@ namespace Ncrust.Core.Account
 
         // 去抖：同一时刻只允许一次 account/get 在途，并发的几个 301 不会各打一次复核网络请求。
         private readonly SemaphoreSlim _gate = new SemaphoreSlim(1, 1);
+
+        // 「确已失效」要 account/get 连续确认；单次 301 只翻状态，不动持久化 cookie（#45）。
+        private readonly ExpiryConfirmation _expiry = new ExpiryConfirmation(ExpiryConfirmations);
+
+        // 上一次因 301 触发的复核时刻。
+        private DateTimeOffset _lastExpiryRecheckAt;
 
         // 会话失效 / 退出登录 / 重新登录的代号：复核期间（account/get → vip/info 两跳）若中途
         // 状态被这些事件改掉，复核结果不得把它覆盖回去（Android 同名的 expiryGeneration）。
@@ -54,7 +66,7 @@ namespace Ncrust.Core.Account
             _api = api ?? throw new ArgumentNullException(nameof(api));
             _clock = clock ?? (() => DateTimeOffset.UtcNow);
 
-            _http.BusinessCode += _ => MarkExpired();
+            _http.BusinessCode += _ => OnBusinessCode();
         }
 
         /// <summary>首次判定前是 <see cref="SessionState.Unknown"/>。</summary>
@@ -133,11 +145,20 @@ namespace Ncrust.Core.Account
                         return State;
                     }
 
+                    _expiry.OnAccountGetValid();
                     SetState(valid.WithVip(vip));
                 }
                 else if (derived is SessionState.Expired)
                 {
-                    MarkExpired();
+                    // 单次「account 为空」只翻状态（挂横幅），连续确认到阈值才清持久化 cookie。
+                    if (_expiry.OnAccountGetInvalid())
+                    {
+                        MarkExpired();
+                    }
+                    else
+                    {
+                        SetState(new SessionState.Expired());
+                    }
                 }
                 else if (derived is SessionState.LoggedOut)
                 {
@@ -162,21 +183,82 @@ namespace Ncrust.Core.Account
         }
 
         /// <summary>
-        /// 立即转 <see cref="SessionState.Expired"/>：清请求层与凭据库里的失效 cookie
-        /// （继续携带它没有意义），保留「曾登录」标记与本地音乐库缓存。
+        /// 任一需登录接口回 301：立刻转 <see cref="SessionState.Expired"/>（挂横幅），**但不清**持久化
+        /// cookie —— 网易轮换 <c>MUSIC_U</c> 后旧值会被部分接口先拒绝，风控偶发也会回 301（#45）。
+        /// 保留的 cookie 让后面的复核有机会把状态复原成 <see cref="SessionState.Valid"/>。
+        ///
+        /// 本地压根没有凭证时什么都不做：未登录用户的普通浏览（每日推荐 / 收藏）本来就会收到 301，
+        /// 把它当成「登录已失效」会让全新安装的界面挂一条错误的横幅，还会把「曾登录」标记写脏。
+        /// </summary>
+        private void OnBusinessCode()
+        {
+            if (!HasCredential)
+            {
+                return;
+            }
+
+            // 让在途的复核结果作废（否则它会把 Expired 覆盖回 Valid），但不动 cookie。
+            _generation++;
+            SetState(new SessionState.Expired());
+
+            // 顺手复核一次，别让错误横幅挂到下一个 30 分钟节拍；一分钟内只补一次，
+            // 且已有复核在途时不重复发起。
+            var now = _clock();
+            if (_gate.CurrentCount == 0)
+            {
+                return;
+            }
+
+            if (_lastExpiryRecheckAt != default && now - _lastExpiryRecheckAt < ExpiryRecheckMinInterval)
+            {
+                return;
+            }
+
+            _lastExpiryRecheckAt = now;
+            _ = RecheckAfterBusinessCodeAsync();
+        }
+
+        private async Task RecheckAfterBusinessCodeAsync()
+        {
+            try
+            {
+                await RefreshAsync(force: true).ConfigureAwait(false);
+            }
+            catch
+            {
+                // 复核请求本身失败不算结论：状态维持「待确认的失效」，等下一次判定。
+            }
+        }
+
+        /// <summary>
+        /// 确已失效（<see cref="RefreshAsync"/> 连续确认到阈值，或调用方明确知道凭据已废）：
+        /// 清请求层与凭据库里的失效 cookie（继续携带它没有意义），保留「曾登录」标记与本地音乐库缓存。
         /// </summary>
         public SessionState MarkExpired()
         {
-            if (State is SessionState.Expired)
+            // 没有凭证就没有「失效」可言：清成一个假的「曾登录」会把未登录界面写成失效横幅。
+            if (!HasCredential)
             {
+                if (!(State is SessionState.LoggedOut))
+                {
+                    SetState(new SessionState.LoggedOut());
+                }
+
                 return State;
             }
 
             _generation++;
+            _expiry.Reset();
             _settings.SetBool(WasLoggedInKey, true);
             _http.Cookie = null;
             _credentials.ClearCookie();
-            SetState(new SessionState.Expired());
+
+            // 状态可能已经是「待确认的失效」（单次 301）：那时仍要完成清 cookie，所以不能提前返回。
+            if (!(State is SessionState.Expired))
+            {
+                SetState(new SessionState.Expired());
+            }
+
             return State;
         }
 
@@ -187,6 +269,7 @@ namespace Ncrust.Core.Account
         public async Task<SessionState> NoteLoggedInAsync(string cookie, CancellationToken cancellationToken = default)
         {
             _generation++;
+            _expiry.Reset();
             _http.Cookie = cookie;
             _credentials.SetCookie(cookie);
             _settings.SetBool(WasLoggedInKey, true);
@@ -203,6 +286,7 @@ namespace Ncrust.Core.Account
         public SessionState NoteSignedOut()
         {
             _generation++;
+            _expiry.Reset();
             _settings.SetBool(WasLoggedInKey, false);
             _http.Cookie = null;
             _credentials.ClearCookie();

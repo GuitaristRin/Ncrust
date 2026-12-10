@@ -61,8 +61,12 @@ public class SessionMonitorTests
         Assert.IsType<VipStatus.Unknown>(state.Vip);
     }
 
+    /// <summary>
+    /// 单次「account 为空」只挂横幅（状态 Expired），**不清**持久化 cookie：网易轮换 MUSIC_U 后
+    /// 旧值会被部分接口先拒绝，一次判定就把 cookie 清掉等于把用户永久踢回未登录（#45）。
+    /// </summary>
     [Fact]
-    public async Task Expired_ClearsCookieAndCredentialStore_KeepsWasLoggedIn()
+    public async Task Expired_FirstVerdict_KeepsCookieAndMarker()
     {
         var api = new FakeApi { Account = AccountNull };
         var settings = new FakeSettings();
@@ -70,6 +74,29 @@ public class SessionMonitorTests
         using var http = new NcmHttp();
         http.Cookie = "MUSIC_U=x";
         var monitor = new SessionMonitor(http, credentials, settings, api);
+
+        var state = await monitor.RefreshAsync(force: true);
+
+        Assert.IsType<SessionState.Expired>(state);
+        Assert.Equal("MUSIC_U=x", http.Cookie);
+        Assert.Equal("MUSIC_U=x", credentials.GetCookie());
+        Assert.True(settings.GetBool(SessionMonitor.WasLoggedInKey, false));
+    }
+
+    /// <summary>连续两次明确失效才清 cookie —— 这是 #45 的核心判据。</summary>
+    [Fact]
+    public async Task Expired_ConfirmedTwice_ClearsCookieAndCredentialStore()
+    {
+        var api = new FakeApi { Account = AccountNull };
+        var settings = new FakeSettings();
+        var credentials = new FakeCredentials("MUSIC_U=x");
+        using var http = new NcmHttp();
+        http.Cookie = "MUSIC_U=x";
+        var monitor = new SessionMonitor(http, credentials, settings, api);
+
+        await monitor.RefreshAsync(force: true);
+        Assert.Equal("MUSIC_U=x", http.Cookie);
+        Assert.IsType<SessionState.Expired>(monitor.State);
 
         var state = await monitor.RefreshAsync(force: true);
 
@@ -82,8 +109,52 @@ public class SessionMonitorTests
         Assert.True(monitor.HasCredential);
     }
 
+    /// <summary>中途恢复成 Valid 要把失效计数清零，否则「偶发一次失效 + 之后正常」也会被累计清 cookie。</summary>
     [Fact]
-    public void ApiCode301_MarksExpiredImmediately()
+    public async Task Expired_ValidInBetween_ResetsConfirmation()
+    {
+        var api = new FakeApi { Account = AccountNull };
+        using var http = new NcmHttp();
+        var monitor = NewMonitor(api, cookie: "MUSIC_U=x", http: http);
+        await monitor.RefreshAsync(force: true);
+
+        api.Account = AccountValid;
+        api.Vip = VipActive;
+        Assert.IsType<SessionState.Valid>(await monitor.RefreshAsync(force: true));
+
+        api.Account = AccountNull;
+        api.Vip = null;
+        await monitor.RefreshAsync(force: true);
+
+        // 恢复过一次就重新开始计数：这一次只翻状态，cookie 还在。
+        Assert.Equal("MUSIC_U=x", http.Cookie);
+        Assert.IsType<SessionState.Expired>(monitor.State);
+    }
+
+    /// <summary>
+    /// 全新安装、从未登录：每日推荐 / 收藏本来就会收到 301，这**不是**「登录已失效」。
+    /// 界面必须停在「未登录」，也不能把「曾登录」标记写脏（否则退出登录后再也分不清两者）。
+    /// </summary>
+    [Fact]
+    public async Task ApiCode301_WithoutCredential_StaysLoggedOut()
+    {
+        var settings = new FakeSettings();
+        using var http = new NcmHttp();
+        var monitor = new SessionMonitor(http, new FakeCredentials(null), settings, new FakeApi());
+
+        // 启动时的判定（没有凭证 → LoggedOut，不发网络请求）。
+        Assert.IsType<SessionState.LoggedOut>(await monitor.RefreshAsync(force: true));
+
+        http.ReportBusinessCode(301);
+
+        Assert.IsType<SessionState.LoggedOut>(monitor.State);
+        Assert.False(settings.GetBool(SessionMonitor.WasLoggedInKey, false));
+        Assert.False(monitor.HasCredential);
+    }
+
+    /// <summary>有凭证时 301 只翻状态、挂横幅，cookie 留着等复核（#45）。</summary>
+    [Fact]
+    public void ApiCode301_WithCredential_MarksExpiredButKeepsCookie()
     {
         var settings = new FakeSettings();
         var credentials = new FakeCredentials("MUSIC_U=x");
@@ -96,7 +167,8 @@ public class SessionMonitorTests
         http.ReportBusinessCode(301); // 收藏 / 每日推荐 / vip/info 的 301 都走这里。
 
         Assert.IsType<SessionState.Expired>(monitor.State);
-        Assert.Null(http.Cookie);
+        Assert.Equal("MUSIC_U=x", http.Cookie);
+        Assert.Equal("MUSIC_U=x", credentials.GetCookie());
         Assert.Equal(1, changes);
 
         // 非 301 业务码不动状态。
@@ -194,6 +266,7 @@ public class SessionMonitorTests
     /// <summary>
     /// 复核期间被判失效（vip/info 回 301 —— 实测里登录失效就是这个码）：
     /// 基于旧 cookie 的复核结果不得把 Expired 覆盖回 Valid（Android 的 expiryGeneration 同此）。
+    /// 301 也不清 cookie：那要等 account/get 连续确认（#45）。
     /// </summary>
     [Fact]
     public async Task ExpiredDuringVipFetch_IsNotOverwrittenByInFlightCheck()
@@ -210,7 +283,7 @@ public class SessionMonitorTests
 
         Assert.IsType<SessionState.Expired>(state);
         Assert.IsType<SessionState.Expired>(monitor.State);
-        Assert.Null(http.Cookie);
+        Assert.Equal("MUSIC_U=x", http.Cookie);
     }
 
     /// <summary>复核在途时用户主动退出：结果同样不能把 LoggedOut 覆盖回 Valid。</summary>
@@ -234,9 +307,10 @@ public class SessionMonitorTests
         string? cookie,
         FakeSettings? settings = null,
         FakeCredentials? credentials = null,
-        Func<DateTimeOffset>? clock = null)
+        Func<DateTimeOffset>? clock = null,
+        NcmHttp? http = null)
     {
-        var http = new NcmHttp();
+        http ??= new NcmHttp();
         http.Cookie = cookie;
         return new SessionMonitor(http, credentials ?? new FakeCredentials(cookie), settings ?? new FakeSettings(), api, clock);
     }
