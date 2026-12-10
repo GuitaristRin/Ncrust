@@ -1043,7 +1043,24 @@ class PlaybackService : MediaLibraryService() {
         }
     }
 
+    // 上一次真正发出去的通知内容签名，见 NotificationSignature。
+    // 置 null 表示下一次必须重建（服务重建 / 通知被系统清掉时都走这条路）。
+    private var lastNotificationKey: String? = null
+
     private fun updateNotify() {
+        val key = NotificationSignature.of(
+            title = mediaTitle,
+            artist = mediaArtist,
+            isPlaying = player.isPlaying,
+            artworkHash = System.identityHashCode(currentArtworkBitmap),
+            color = currentDominantColor
+        )
+        // 内容没变就不重建：切歌瞬间 onIsPlayingChanged 与 applyNowPlaying 会各调一次，
+        // 每次都要装配 PendingIntent 与位图，主线程上的这点开销正是 #34 里「掉帧」的候选。
+        if (isServiceStarted && key == lastNotificationKey) {
+            Log.d(TAG, "notification unchanged, skip rebuild")
+            return
+        }
         try {
             val n = buildNotification()
             if (!isServiceStarted) {
@@ -1052,8 +1069,9 @@ class PlaybackService : MediaLibraryService() {
             } else {
                 getSystemService(NotificationManager::class.java)?.notify(1, n)
             }
+            lastNotificationKey = key
         } catch (e: Exception) {
-            Log.e("PlaybackService", "Failed to update notification", e)
+            Log.e(TAG, "Failed to update notification", e)
         }
     }
 
