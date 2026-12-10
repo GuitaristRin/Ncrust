@@ -98,7 +98,6 @@ struct Ids {
     detail_play: Option<WidgetId>,
     detail_list: Option<WidgetId>,
     detail_status: Option<WidgetId>,
-    detail_back: Option<WidgetId>,
     // 设置
     settings_status: Option<WidgetId>,
     settings_mode: Option<WidgetId>,
@@ -234,6 +233,8 @@ pub struct NcrustApp {
     similar_seq: u64,
     lyric_seq: u64,
     system_dark: bool,
+    covers_dirty: bool,
+    last_cover_refresh: Option<Instant>,
 }
 
 impl Default for NcrustApp {
@@ -360,6 +361,8 @@ impl NcrustApp {
             similar_seq: 0,
             lyric_seq: 0,
             system_dark: true,
+            covers_dirty: false,
+            last_cover_refresh: None,
         };
         app.set_volume(settings_volume);
         if with_io {
@@ -945,7 +948,7 @@ impl NcrustApp {
                     self.cover_requests.finish(&url);
                     if let Some(icon) = icon {
                         self.covers.borrow_mut().insert(url, icon);
-                        self.refresh_covers(tree);
+                        self.covers_dirty = true;
                     }
                 }
                 Resp::QrKey { result } if self.login_open => match result {
@@ -1478,18 +1481,21 @@ impl NcrustApp {
                 l.set_count(daily);
                 l.items_changed();
             });
+            tree.invalidate_realize(id);
         }
         if let Some(id) = self.ids.home_new {
             tree.edit::<ListView, _>(id, |l, _| {
                 l.set_count(new);
                 l.items_changed();
             });
+            tree.invalidate_realize(id);
         }
         if let Some(id) = self.ids.home_cards {
             tree.edit::<GridView, _>(id, |g, _| {
                 g.set_count(cards);
                 g.items_changed();
             });
+            tree.invalidate_realize(id);
         }
         self.apply_home_tab(tree);
         let status = if let Some(error) = &self.home_error {
@@ -1567,24 +1573,28 @@ impl NcrustApp {
                 l.set_count(counts[0]);
                 l.items_changed();
             });
+            tree.invalidate_realize(id);
         }
         if let Some(id) = self.ids.search_albums {
             tree.edit::<ListView, _>(id, |l, _| {
                 l.set_count(counts[1]);
                 l.items_changed();
             });
+            tree.invalidate_realize(id);
         }
         if let Some(id) = self.ids.search_artists {
             tree.edit::<ListView, _>(id, |l, _| {
                 l.set_count(counts[2]);
                 l.items_changed();
             });
+            tree.invalidate_realize(id);
         }
         if let Some(id) = self.ids.search_playlists {
             tree.edit::<ListView, _>(id, |l, _| {
                 l.set_count(counts[3]);
                 l.items_changed();
             });
+            tree.invalidate_realize(id);
         }
         self.apply_search_tab(tree);
         let status = if let Some(error) = &self.search_error {
@@ -1617,6 +1627,7 @@ impl NcrustApp {
                 l.set_count(count);
                 l.items_changed();
             });
+            tree.invalidate_realize(id);
         }
         let status = if !self.session.is_valid() {
             self.s().library_login_prompt.to_string()
@@ -1699,6 +1710,8 @@ impl NcrustApp {
                 l.set_count(count);
                 l.items_changed();
             });
+            tree.invalidate_realize(id);
+            tree.invalidate_realize(id);
         }
         if let Some(id) = self.ids.detail_cover {
             let url = self.detail_cover_url.clone();
@@ -1728,6 +1741,7 @@ impl NcrustApp {
                 l.set_count(count);
                 l.items_changed();
             });
+            tree.invalidate_realize(id);
         }
         if let Some(id) = self.ids.player_mode {
             let text = mode_label(self.queue.mode).to_string();
@@ -1742,6 +1756,7 @@ impl NcrustApp {
                 l.set_count(count);
                 l.items_changed();
             });
+            tree.invalidate_realize(id);
         }
     }
 
@@ -1799,6 +1814,7 @@ impl NcrustApp {
             tree.edit::<Image, _>(id, |img, _| {
                 img.source = kanesumi_harness::element::widgets::ImageSource::Raster(icon);
             });
+            tree.invalidate_realize(id);
         } else {
             self.cover_requests.request(&self.net_tx, url);
         }
@@ -2244,8 +2260,6 @@ impl TreeApp for NcrustApp {
             self.search_artist_data.borrow_mut().clear();
             self.search_playlist_data.borrow_mut().clear();
             self.refresh_search(tree);
-        } else if Some(from) == self.ids.detail_back {
-            self.go_back(tree);
         } else if Some(from) == self.ids.player_mode {
             self.cycle_mode(tree);
         } else if Some(from) == self.ids.mini_open {
@@ -2315,6 +2329,19 @@ impl TreeApp for NcrustApp {
                 self.submit_search();
                 self.refresh_search(tree);
             }
+        }
+
+        if self.covers_dirty
+            && self
+                .last_cover_refresh
+                .map(|t| t.elapsed() >= Duration::from_millis(250))
+                .unwrap_or(true)
+        {
+            self.covers_dirty = false;
+            self.last_cover_refresh = Some(Instant::now());
+            self.refresh_covers(tree);
+            // 封面到达时列表会重排已实现项；只报局部损伤时偶发「只画两行」，整幅重画兜底。
+            tree.request_full_repaint();
         }
 
         if let Some(audio) = &self.audio
@@ -2531,8 +2558,6 @@ impl NcrustApp {
     }
 
     fn build_detail(&mut self, tree: &mut Tree, parent: WidgetId) {
-        let back = tree.insert(parent, MetroButton::new(self.s().back));
-        self.ids.detail_back = Some(back);
         let header = tree.insert(parent, Stack::row().with_spacing(16.0));
         let cover = tree.insert_with(
             header,
