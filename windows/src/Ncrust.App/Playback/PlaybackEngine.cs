@@ -305,12 +305,47 @@ namespace Ncrust.Playback
             }
         }
 
-        /// <summary>上一首（对应 Android playPrevious）：SINGLE 与不可回退时回到开头。</summary>
+        /// <summary>
+        /// 上一首（对应 Android <c>playPrevious</c>）。语义按 Android 逐分支对齐，**不能**把
+        /// "不可回退" 一律当成 "回到开头" —— 那是 #42 报的「点上一首变成回到歌曲开头」：
+        ///
+        /// - SINGLE：回到开头（Android 是 seekTo(0)）；
+        /// - INFINITY（私人 FM / 相似无限）：什么都没发生（Android 直接 return，FM 没有"上一首"）；
+        /// - SHUFFLE 打乱表还在首位：什么都没发生（Android 的 if (shuffledPosition &gt; 0) 不成立）；
+        /// - 其余：队列后退一步，按新的当前曲重建窗口。
+        ///
+        /// 只有队列真的空着（CurrentIndex &lt; 0）时才回到开头，那是唯一没有别的选择的情况。
+        /// </summary>
         public void Previous()
         {
-            if (_session.Queue.Mode == PlaybackMode.Single || _session.Queue.MovePrevious() == null)
+            var queue = _session.Queue;
+            var mode = queue.Mode;
+
+            // 定位 #42 这类「按钮行为不对」的报告只能靠这行：模式、索引、窗口里的项数一次看全。
+            App.Trace(
+                $"previous mode={mode} index={queue.CurrentIndex} count={queue.Songs.Count} " +
+                $"current={_currentSongId} listIndex={_list.CurrentItemIndex} items={_list.Items.Count}");
+
+            if (mode == PlaybackMode.Infinity)
+            {
+                return;
+            }
+
+            if (mode == PlaybackMode.Single)
             {
                 Seek(0);
+                return;
+            }
+
+            var previous = queue.MovePrevious();
+            if (previous == null)
+            {
+                if (queue.CurrentIndex < 0)
+                {
+                    Seek(0);
+                }
+
+                // SHUFFLE 首项：没有"上一首"可言，保持现状（不重置进度，与 Android 一致）。
                 return;
             }
 
