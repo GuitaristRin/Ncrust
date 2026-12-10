@@ -8,11 +8,14 @@ import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.drawable.BitmapDrawable
+import android.media.AudioDeviceInfo
+import android.media.AudioManager
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
 import android.os.Build
 import android.os.Bundle
 import android.os.IBinder
+import android.os.SystemClock
 import android.support.v4.media.session.MediaSessionCompat
 import android.support.v4.media.session.PlaybackStateCompat
 import android.util.Log
@@ -89,6 +92,8 @@ class PlaybackService : MediaLibraryService() {
 
     companion object {
         private const val TAG = "PlaybackService"
+        // 输出路由摘要的缓存窗口：onAudioUnderrun 在播放线程上，不能每次都查系统设备表。
+        private const val ROUTE_CACHE_MS = 5_000L
         // 车机浏览树节点 id。
         const val ROOT_ID = "ncrust_root"
         const val DAILY_ID = "ncrust_daily"
@@ -325,7 +330,11 @@ class PlaybackService : MediaLibraryService() {
                 eventTime: AnalyticsListener.EventTime,
                 audioSinkError: Exception
             ) {
-                Log.e("PlaybackService", "AudioSink error: ${audioSinkError.message}", audioSinkError)
+                Log.e(
+                    "PlaybackService",
+                    "AudioSink error: ${audioSinkError.message} route=${outputRouteSummary()}",
+                    audioSinkError
+                )
                 onPlaybackError?.invoke(currentSongIdFromPlayer())
             }
 
@@ -335,6 +344,8 @@ class PlaybackService : MediaLibraryService() {
              * - `bufferSizeMs` 小、`elapsedSinceLastFeedMs` 也小 → 喂得及时但缓冲太浅，问题在网络取流。
              * - `elapsedSinceLastFeedMs` 大（几百 ms 以上）→ 音频线程长时间没被喂，通常是主线程被占
              *   或熄屏后 CPU 被省电策略压住，与网络无关；这时改缓冲参数没有用。
+             * - `route` 里有 `BLUETOOTH_A2DP` 才说明确实走在蓝牙上；`rate` / `ch` 与源格式不同
+             *   意味着输出侧在做重采样（A2DP 常见），那一路的欠载与网络无关。
              * 两首之间的自然切换也会出现少量欠载，所以只在连续出现时才算问题——日志本身带时间戳，
              * 值不值得管由抓包的人合并看。
              */
@@ -344,12 +355,15 @@ class PlaybackService : MediaLibraryService() {
                 bufferSizeMs: Long,
                 elapsedSinceLastFeedMs: Long
             ) {
+                val format = player.audioFormat
                 Log.w(
                     "PlaybackService",
                     "audio underrun songId=${currentSongIdFromPlayer()} " +
                         "buffer=${bufferSize}B/${bufferSizeMs}ms " +
                         "elapsedSinceLastFeed=${elapsedSinceLastFeedMs}ms " +
-                        "playing=${player.isPlaying} offload=${player.audioFormat?.sampleMimeType ?: "-"}"
+                        "playing=${player.isPlaying} mime=${format?.sampleMimeType ?: "-"} " +
+                        "rate=${format?.sampleRate ?: 0} ch=${format?.channelCount ?: 0} " +
+                        "route=${outputRouteSummary()}"
                 )
             }
         })
@@ -580,6 +594,51 @@ class PlaybackService : MediaLibraryService() {
             ?: return true
         return cm.getNetworkCapabilities(cm.activeNetwork)
             ?.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) == true
+    }
+
+    // ---------- 输出路由摘要（#34 诊断用） ----------
+
+    private var routeCache: String = "-"
+    private var routeCachedAt = 0L
+
+    /**
+     * 当前**可能**在用的输出设备摘要（`BLUETOOTH_A2DP` / `SPEAKER` / `USB` …），只给日志用。
+     *
+     * 不用 `AudioTrack.routedDevice`：那要拿到 sink 内部实例，media3 没暴露。这里列出所有已连接
+     * 的输出设备并优先报外接设备 —— 足以回答「出问题时到底走的是蓝牙还是扬声器」。
+     *
+     * 5 秒缓存：`onAudioUnderrun` 在播放线程上回调，卡顿风暴里不能每次都做一次系统调用。
+     */
+    private fun outputRouteSummary(): String {
+        val now = SystemClock.elapsedRealtime()
+        if (now - routeCachedAt < ROUTE_CACHE_MS) return routeCache
+        val summary = try {
+            val manager = getSystemService(Context.AUDIO_SERVICE) as? AudioManager
+            val devices = manager?.getDevices(AudioManager.GET_DEVICES_OUTPUTS).orEmpty()
+            val builtIn = setOf(AudioDeviceInfo.TYPE_BUILTIN_SPEAKER, AudioDeviceInfo.TYPE_BUILTIN_EARPIECE)
+            val external = devices
+                .filter { it.type !in builtIn }
+                .mapNotNull { deviceTypeName(it.type) }
+            val names = external.ifEmpty { devices.mapNotNull { deviceTypeName(it.type) } }
+            names.distinct().joinToString("|").ifEmpty { "-" }
+        } catch (e: Exception) {
+            "-"
+        }
+        routeCache = summary
+        routeCachedAt = now
+        return summary
+    }
+
+    private fun deviceTypeName(type: Int): String? = when (type) {
+        AudioDeviceInfo.TYPE_BUILTIN_SPEAKER -> "SPEAKER"
+        AudioDeviceInfo.TYPE_BUILTIN_EARPIECE -> "EARPIECE"
+        AudioDeviceInfo.TYPE_BLUETOOTH_A2DP -> "BLUETOOTH_A2DP"
+        AudioDeviceInfo.TYPE_BLUETOOTH_SCO -> "BLUETOOTH_SCO"
+        AudioDeviceInfo.TYPE_WIRED_HEADPHONES -> "WIRED_HEADPHONES"
+        AudioDeviceInfo.TYPE_WIRED_HEADSET -> "WIRED_HEADSET"
+        AudioDeviceInfo.TYPE_USB_DEVICE, AudioDeviceInfo.TYPE_USB_HEADSET -> "USB"
+        AudioDeviceInfo.TYPE_HEARING_AID -> "HEARING_AID"
+        else -> null
     }
 
     /**
