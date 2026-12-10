@@ -125,6 +125,21 @@
                 Foreground="{ThemeResource KPrimaryBrush}"
                 Text="测试中，可能不稳定" />
 
+            <!-- 睡眠定时器（issue #38 的「定时播放」）：到点自动暂停。
+                 倒计时在 SleepTimer 单例里跑，离开本页 / 切歌 / 来回导航都不中断。 -->
+            <ComboBox
+                x:Name="SleepTimerBox"
+                MinWidth="240"
+                Margin="0,16,0,0"
+                Header="睡眠定时器"
+                SelectionChanged="SleepTimerChanged" />
+            <TextBlock
+                x:Name="SleepTimerStatus"
+                Margin="0,4,0,0"
+                Style="{StaticResource CaptionTextStyle}"
+                Foreground="{ThemeResource KPrimaryBrush}"
+                Visibility="Collapsed" />
+
             <!-- 音效 -->
             <TextBlock Margin="0,24,0,0" Style="{StaticResource TitleTextStyle}" Text="音效" />
             <Button

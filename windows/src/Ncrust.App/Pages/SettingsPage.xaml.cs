@@ -55,11 +55,27 @@ namespace Ncrust.Pages
             ThemeSystemRadio.IsChecked = AppTheme.Mode == AppThemeMode.System;
             ThemeDarkRadio.IsChecked = AppTheme.Mode == AppThemeMode.Dark;
             ThemeLightRadio.IsChecked = AppTheme.Mode == AppThemeMode.Light;
+            FillSleepTimerOptions();
             _loading = false;
+
+            // 倒计时可能在别的页面跑着：进本页时重新订阅并立刻显示一次剩余时间。
+            SleepTimer.Tick += UpdateSleepTimerStatus;
+            SleepTimer.Finished += UpdateSleepTimerStatus;
+            UpdateSleepTimerStatus();
 
             UpdateAccount();
             UpdateEqualizerSummary();
             _ = UpdateCacheSizeAsync();
+        }
+
+        protected override void OnNavigatedFrom(NavigationEventArgs e)
+        {
+            base.OnNavigatedFrom(e);
+
+            // 只退订本页在 OnNavigatedTo 里挂的定时器回调。本页是 NavigationCacheMode=Required
+            // （构造函数只跑一次），所以构造函数里挂的 SessionChanged 不能在这里退订。
+            SleepTimer.Tick -= UpdateSleepTimerStatus;
+            SleepTimer.Finished -= UpdateSleepTimerStatus;
         }
 
         // ── 账户 ──────────────────────────────────────────────────────────────
@@ -149,6 +165,67 @@ namespace Ncrust.Pages
             }
 
             AppServices.PlayPrefs.VipTrialPlayback = tag == "play";
+        }
+
+        // ── 睡眠定时器（issue #38 的「定时播放」）────────────────────────────
+
+        /// <summary>第 0 项是「关闭」，其后与 <see cref="SleepTimer.MinuteOptions"/> 一一对应。</summary>
+        private void FillSleepTimerOptions()
+        {
+            SleepTimerBox.Items.Clear();
+            SleepTimerBox.Items.Add("关闭");
+            foreach (var minutes in SleepTimer.MinuteOptions)
+            {
+                SleepTimerBox.Items.Add(minutes + " 分钟");
+            }
+
+            SleepTimerBox.SelectedIndex = SleepTimer.IsActive
+                ? Array.IndexOf(SleepTimer.MinuteOptions, SleepTimer.Minutes) + 1
+                : 0;
+            if (SleepTimerBox.SelectedIndex < 0)
+            {
+                SleepTimerBox.SelectedIndex = 0;
+            }
+        }
+
+        private void SleepTimerChanged(object sender, SelectionChangedEventArgs e)
+        {
+            if (_loading)
+            {
+                return;
+            }
+
+            var index = SleepTimerBox.SelectedIndex;
+            if (index <= 0)
+            {
+                SleepTimer.Cancel();
+                UpdateSleepTimerStatus();
+                return;
+            }
+
+            var minutes = SleepTimer.MinuteOptions[index - 1];
+            SleepTimer.Start(minutes);
+            AppShell.Notice("睡眠定时器：" + minutes + " 分钟后暂停");
+            UpdateSleepTimerStatus();
+        }
+
+        private void UpdateSleepTimerStatus()
+        {
+            if (!SleepTimer.IsActive)
+            {
+                SleepTimerStatus.Visibility = Visibility.Collapsed;
+                if (SleepTimerBox.SelectedIndex != 0)
+                {
+                    _loading = true;
+                    SleepTimerBox.SelectedIndex = 0;
+                    _loading = false;
+                }
+
+                return;
+            }
+
+            SleepTimerStatus.Text = "剩余 " + SleepTimer.FormatRemaining(SleepTimer.Remaining) + " 后自动暂停";
+            SleepTimerStatus.Visibility = Visibility.Visible;
         }
 
         // ── 音效 ──────────────────────────────────────────────────────────────
