@@ -61,6 +61,11 @@ Android 逐像素一致；Kanesumi.Xaml 提供 token 与基础控件，页面层
       `LibraryApi` / `ApiLibraryCloud` + 红心 ids / 收藏专辑 / like / sub album 端点已补；
       1.0.4 起与 Android 同口径：收藏只走 xeapi（无旧通道回退、不重放、token 缺失不提交），
       意图串行提交、刷新保留待同步，收藏专辑翻页取全量（参 `spec/api/xeapi.md` §3.3 / §6）
+- [x] 会话 cookie 轮换落盘（#45 Windows 侧，2026-12-10）：`Net/CookieJarStore`（纯逻辑，与 Android
+      同名类同口径）+ `NcmHttp` 9 个发送点统一收口，响应里的 `Set-Cookie` 合并进当前 cookie 后
+      才交还调用方；`AppServices` 订阅 `CookieRotated` 直接写 `ICredentialStore`，不走登录 / 退出
+      入口。Core 17 条单测通过（`dotnet test` 总计 428 通过）；**App 侧未编译、未上机验证**——
+      本机没有 UWP 工具链。
 
 ### 1.6 音效
 
