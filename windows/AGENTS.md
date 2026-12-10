@@ -8,7 +8,7 @@ Android 专属的章节不适用于这里。
 
 - `Ncrust.Core`：协议、加密、全部端点（含相似歌曲）、队列状态机、INFINITY 续播取数（`InfinityFeeder`）、
   音质阶梯、缓存与持久化、云收藏库、10 段均衡器（DSP + 预设）、会话失效确认（`ExpiryConfirmation`），
-  Core 测试 444 个通过。
+  Core 测试 449 个通过。
 - `Ncrust.App`：标准汉堡菜单外壳（`NavigationView`）+ 自定义标题栏、独立登录层（WebView2 + 二维码）、
   `PlaybackEngine`（滑动窗口 / MediaBinder / 降级 / 上报 / 均衡器 / INFINITY 与私人 FM 续播）、
   Groove 式传输栏与 Composition 播放器层（卡片右栏：歌词 / 播放队列）、首页（含私人 FM 卡）、搜索页、

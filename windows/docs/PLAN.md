@@ -397,9 +397,27 @@ limit 必须与界面一致。
 验证：Core 444 用例通过、Android 288 用例通过；Windows 重装注册后 `boot.log` 仍打
 `session: Valid cookie=yes`，侧栏昵称与每日推荐正常（凭据读回没有回归）。
 
+### 同一轮的补充
+
+- **换账号判据**：`PlaylistEditApi` / `PlaylistReadApi` 原先比整串 cookie，`MUSIC_U` 轮换会被判成
+  「account changed」→ 歌单写入中止并报假 301、读接口漏报真实失效码。改成
+  `RetrofitClient.sessionEpoch()`（只有登录 / 退出自增）。
+- **通知重建去重**：`updateNotify()` 在切歌瞬间被 `onIsPlayingChanged` 与 `applyNowPlaying` 各调一次，
+  每次都装配 3 个 PendingIntent + 位图。判据抽成 `NotificationSignature`（标题 / 歌手 / 播放态 /
+  封面 / 主色），内容没变就跳过。#34 里「掉帧」若指界面，这是唯一一处每次切歌都发生的主线程额外工作。
+  写「字段不能串味」这条单测时立刻抓到真 bug：`|` 直接拼接时 `("a|b","c")` 与 `("a","b|c")` 同签名。
+- **cookie 轮换判据补齐测试**：`CookieRotationTests`（5 例）钉住「接受什么、丢弃什么」——
+  跨会话轮换丢弃、未登录设备 cookie 不落盘、`MUSIC_U` 删除要生效、无 `Set-Cookie` 不发通知。
+  Core 449 例。
+- **Windows 播放观测点**：`PlaybackStateChanged` / `BufferingStarted` / `BufferingEnded` 各记一行到
+  `boot.log`（带 songId 与位置秒数）。本机实测点「全部播放」后出现
+  `playback state=Playing songId=3348909132 pos=0.0`，正常播放期间没有 buffering 行。
+- **身份矩阵**：见 `spec/api/login.md` 新增一节 —— 各通道的身份是**按需不同**、不可统一（统一会
+  403 / 静默降权 / 上报不入账），正确约束是「同一通道内四个字段自洽」。
+
 ## 当前状态速览
 
-- **阶段 1（Ncrust.Core）全部完成**，Core 测试 444 个通过（含均衡器、INFINITY 续播、会话失效确认）；
+- **阶段 1（Ncrust.Core）全部完成**，Core 测试 449 个通过（含均衡器、INFINITY 续播、会话失效确认、cookie 轮换判据）；
   阶段 2 平台层 + 独立登录窗口完成；阶段 3 PlaybackEngine 经 review 修正并上机验证可播放。
   2026-12-10 起本机工具链齐备：Release|x64 + .NET Native 构建零错误，MSIX 已注册运行。
 - 外壳（标准汉堡菜单 + 自定义标题栏）、Groove 式传输栏、搜索页（原生 Pivot）、首页均已上机验证（见上节）。
