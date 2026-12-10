@@ -3016,7 +3016,8 @@ impl NcrustApp {
         let about = tree.insert(
             col,
             Label::new(format!(
-                "Ncrust Linux 0.1.0 · Kanesumi 0.2.1\n{}\n{}",
+                "Ncrust Linux {} · Kanesumi 0.2.1\n{}\n{}",
+                env!("CARGO_PKG_VERSION"),
                 self.s().about_paths,
                 self.s().tray_note
             ))

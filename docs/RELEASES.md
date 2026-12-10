@@ -13,10 +13,10 @@ Ncrust 在同一个仓库里发布多个平台，各平台**版本线独立**。
 
 | 平台 | 版本 | 所在班次 | 下载 | 日期 |
 |---|---|---|---|---|
-| Android（通用包） | 1.4.3 | [`CrateStack-20261115A`](https://github.com/GuitaristRin/Ncrust/releases/tag/CrateStack-20261115A) | [`ncrust-android-universal-1.4.3.apk`](https://github.com/GuitaristRin/Ncrust/releases/download/CrateStack-20261115A/ncrust-android-universal-1.4.3.apk) | 2026-11-15 |
+| Android（通用包） | 1.5.0 | [`CrateStack-20261210A`](https://github.com/GuitaristRin/Ncrust/releases/tag/CrateStack-20261210A) | [`ncrust-android-universal-1.5.0.apk`](https://github.com/GuitaristRin/Ncrust/releases/download/CrateStack-20261210A/ncrust-android-universal-1.5.0.apk) | 2026-12-10（草稿） |
 | Windows（UWP，x64） | 1.0.4 | [`CrateStack-20261115A`](https://github.com/GuitaristRin/Ncrust/releases/tag/CrateStack-20261115A) | [`.appinstaller`](https://github.com/GuitaristRin/Ncrust/releases/download/CrateStack-20261115A/ncrust-windows-x86_64-1.0.4.appinstaller) · [`.msix`](https://github.com/GuitaristRin/Ncrust/releases/download/CrateStack-20261115A/ncrust-windows-x86_64-1.0.4.msix) · [`.cer`](https://github.com/GuitaristRin/Ncrust/releases/download/CrateStack-20261115A/ncrust-windows-x86_64-1.0.4.cer) | 2026-11-15 |
 | Windows Phone（Lumia 950 等） | — | — | — | 计划中 |
-| Linux | — | — | — | 计划中 |
+| Linux（x86_64，Wayland） | 0.1.0 | [`CrateStack-20261210A`](https://github.com/GuitaristRin/Ncrust/releases/tag/CrateStack-20261210A) | [`ncrust-linux-x86_64-0.1.0.tar.gz`](https://github.com/GuitaristRin/Ncrust/releases/download/CrateStack-20261210A/ncrust-linux-x86_64-0.1.0.tar.gz) | 2026-12-10（草稿） |
 | macOS | — | — | — | 计划中 |
 
 > 注意：`CrateStack-20261015A` 里的 Android 1.4.0 与 Windows 1.0.2 都**不含**次日提交的
@@ -24,8 +24,12 @@ Ncrust 在同一个仓库里发布多个平台，各平台**版本线独立**。
 > 「收藏隔天消失」依旧存在，修复随 1.4.1 / 1.0.3 发布。
 
 > 2026-11-15：班次 `CrateStack-20261115A`（Android 1.4.3 / Windows 1.0.4）已发布。Android 1.4.2 未发布过，1.4.3 包含 1.4.1 之后的全部改动。
+>
+> 2026-12-10：班次 `CrateStack-20261210A` 草稿，装载 **Android 1.5.0** 与 **Linux 0.1.0**。
+> 本班**不含 Windows 资产**（源码版本仍为 1.0.4，未重新打包），Windows 继续使用
+> `CrateStack-20261115A` 的 1.0.4。Linux 是首个对外版本，只提供 x86_64 tar.gz。
 
-本表于 2026-12-04 按 GitHub Releases 核对；日期列为实际发布时间。相同版本号的主干源码可能继续变化，具体功能以班次说明与发布资产为准。发布时更新本表。
+本表于 2026-12-10 按 GitHub Releases 核对；2026-12-10 班次为草稿，发布后去掉「草稿」标记。相同版本号的主干源码可能继续变化，具体功能以班次说明与发布资产为准。发布时更新本表。
 
 ## 版本与班次
 
@@ -45,6 +49,15 @@ Ncrust 在同一个仓库里发布多个平台，各平台**版本线独立**。
   更新收到这次修复，必须把 `versionName`、`versionCode` 与资产名里的版本段三者一起递增。**
   该契约由跨端夹具 `spec/fixtures/update/releases.json`（`update.train.same-version`）锁死，
   不要把应用内检查改成支持同版本更新。
+
+## Linux 下载与运行
+
+- 资产：`ncrust-linux-x86_64-0.1.0.tar.gz`（内含 `ncrust` 二进制、`README.md`、`AGENTS.md`）。
+- 解压后在 Wayland 会话中直接运行 `./ncrust`；首次启动不需要配置文件。
+- 运行依赖：GTK3 与 WebKitGTK 4.1（网页登录用），PipeWire 或 ALSA 音频输出。
+  没有 WebKitGTK 时扫码登录仍可用。
+- 边界：只读账号数据（不做收藏 / 歌单写入）、无托盘与全局媒体键、界面仅简体中文、
+  无艺术家详情页；详见 `rust/README.md`。
 
 ## Windows 下载与更新
 

@@ -6,7 +6,7 @@
 |---|---|---|---|
 | Windows 桌面 | C# / UWP + WinUI 2 | `windows/` | 已有客户端与发行线；模块规则见 `windows/AGENTS.md` |
 | Android 主版 | Kotlin / Android + Compose / Media3 | `app/` | 已有客户端与发行线；继续修复更新与阅读体验、研究歌单管理 |
-| Linux | Rust / Kanesumi | `rust/` | 首个原型闭环（2026-12-10）：Kanesumi 0.2.1 TreeApp + 控件库；匿名读取 / 搜索 / 歌单与专辑详情 / 歌词 / 取链 / 真实播放 / 扫码登录已跑通；无收藏写入、托盘 / 媒体键与多语言；边界见 `rust/README.md` |
+| Linux | Rust / Kanesumi | `rust/` | 0.1.0 已进入 `CrateStack-20261210A`（草稿）：Kanesumi 0.2.1 TreeApp；匿名读取 / 搜索 / 歌单与专辑详情 / 歌词 / 取链 / 真实播放 / 网页与扫码登录已跑通；无收藏写入、托盘 / 媒体键与多语言；边界见 `rust/README.md` |
 | Lumia 950 | C++ / WinUI（UWP、Windows.UI.Xaml）/ ARM32 | `lumia/` | 从原 Ritsudou 迁入原型基线；尚未品牌迁移、协议对齐或本轮构建验收 |
 | Android 4 极简版 | 沿用 Walkman 立项的 Kotlin / 原生 View / MediaPlayer | `walkman/` | 已有任务书与 API 16 可行性研究；仓内尚只有任务文档，没有 W0 应用工程 |
 
