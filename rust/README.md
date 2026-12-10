@@ -21,7 +21,7 @@ cargo clippy --all-targets         # 零警告（2026-12-10）
 ./target/debug/ncrust              # Wayland 会话内运行
 ```
 
-运行环境：Linux / Wayland（KDE Plasma 实测）、可用的 PipeWire 或 ALSA 输出。
+运行环境：Linux / Wayland（KDE Plasma 实测）、可用的 PipeWire 或 ALSA 输出；网页登录需要系统装有 GTK3 与 WebKitGTK 4.1（`webkit2gtk-4.1` / `gtk+-3.0` 的 pkg-config 可用）。
 没有可用音频设备时启动日志报错但界面照常打开（播放相关操作会失败）。
 
 字体：`KANESUMI_TEST_FONT` 可指定；未指定时由 harness 按系统字体顺序查找
@@ -37,7 +37,7 @@ cargo clippy --all-targets         # 零警告（2026-12-10）
 | 播放 | eapi 取链 + 7 级音质降级、音频落盘缓存、后台 rodio 解码播放、暂停 / 上一首 / 下一首 / 跳转 |
 | 全屏播放器 | 按 Windows `PlayerHost` 的宽窗口构图重排：左栏 320 封面 / 信息 / 进度 / 传输 / 音量，右栏 560 歌词或队列；歌词当前行 30 粗体、其余 22，译文 18，点击跳转；播放器拉起时整页从下 96px 滑入并淡入 380ms，歌词行切换不重放入场；五种播放模式 |
 | 播放权益 | 试听 / 无版权 / 需要 VIP / 登录 / 音质被降档都在界面说明（`spec/api/entitlement.md`） |
-| 登录 | 扫码登录（eapi + PC 身份 + `type=3`），QrCode 本地渲染；Cookie 落盘 0600 |
+| 登录 | 对齐 Windows `LoginPage`：网页登录为主（WebKitGTK 独立窗口，读到 `MUSIC_U` 后回传）、扫码为辅（eapi + PC 身份 + `type=3`）；两条路径都先调 `account` 确认会话有效才落盘，Cookie 0600 |
 | 设置 | 6 个强调色、深 / 浅 / 跟随系统、7 级音质、音量、账号、关于 |
 | 主题 | 运行时切换，整棵树经 `Tree::set_theme` 重量测重画 |
 
@@ -99,6 +99,7 @@ rust/
 | `NCRUST_DEBUG_SEARCH=周杰伦` | 启动即发一次搜索 |
 | `NCRUST_DEBUG_PLAYLIST=<id>` | 启动即打开歌单详情 |
 | `NCRUST_DEBUG_PLAY=1` | 首页数据到位后播放第一首新歌并打开播放器 |
+| `NCRUST_DEBUG_LOGIN=qr\|open` | 登录页默认显示扫码面板 / 启动时直接打开网页登录窗口 |
 
 发布构建（`--release`）不包含这些分支。
 

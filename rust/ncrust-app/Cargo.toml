@@ -11,6 +11,10 @@ name = "ncrust"
 path = "src/main.rs"
 
 [dependencies]
+gtk = "0.18"
+gio = "0.18"
+glib = "0.18"
+webkit2gtk = { version = "2.0", features = ["v2_20"] }
 ncrust-core = { path = "../ncrust-core" }
 kanesumi-core.workspace = true
 kanesumi-canvas.workspace = true

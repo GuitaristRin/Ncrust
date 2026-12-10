@@ -12,7 +12,7 @@ use std::time::{Duration, Instant};
 
 use kanesumi_canvas::icon::Icon;
 use kanesumi_controls::{
-    ButtonClicked, GridView, IconButtonClicked, ListItemInvoked, ListView, MetroButton,
+    ButtonClicked, ButtonKind, GridView, IconButtonClicked, ListItemInvoked, ListView, MetroButton,
     MetroIconButton, MetroNavigationView, MetroProgressBar, MetroRadioButtons, MetroScrollView,
     MetroSlider, MetroTab, MetroTabRow, MetroTextBox, NavigationBackRequested,
     NavigationItemInvoked, NavigationPaneMode, NavigationViewItem, RadioSelectionChanged,
@@ -62,6 +62,12 @@ enum Page {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum LoginMethod {
+    Web,
+    Qr,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
 enum Panel {
     Lyrics,
     Queue,
@@ -149,6 +155,12 @@ struct Ids {
     // 登录
     login_page: Option<WidgetId>,
     login_qr: Option<WidgetId>,
+    login_web_tab: Option<WidgetId>,
+    login_qr_tab: Option<WidgetId>,
+    login_web_panel: Option<WidgetId>,
+    login_qr_panel: Option<WidgetId>,
+    login_web_open: Option<WidgetId>,
+    login_web_status: Option<WidgetId>,
     login_status: Option<WidgetId>,
     login_refresh: Option<WidgetId>,
     login_back: Option<WidgetId>,
@@ -230,6 +242,10 @@ pub struct NcrustApp {
     login_status: String,
     login_modules: Vec<Vec<bool>>,
     login_polls: u32,
+    login_method: LoginMethod,
+    login_check_seq: u64,
+    web_child: Option<std::process::Child>,
+    web_cookie_path: std::path::PathBuf,
     login_next_poll: Option<Instant>,
 
     audio: Option<AudioEngine>,
@@ -241,6 +257,7 @@ pub struct NcrustApp {
     lyric_seq: u64,
     system_dark: bool,
     persist: bool,
+    last_shown_page: Option<WidgetId>,
     covers_dirty: bool,
     last_cover_refresh: Option<Instant>,
 }
@@ -359,6 +376,11 @@ impl NcrustApp {
             login_status: String::new(),
             login_modules: Vec::new(),
             login_polls: 0,
+            login_method: LoginMethod::Web,
+            login_check_seq: 0,
+            web_child: None,
+            web_cookie_path: std::env::temp_dir()
+                .join(format!("ncrust-web-login-{}.cookie", std::process::id())),
             login_next_poll: None,
             audio,
             net_tx,
@@ -369,6 +391,7 @@ impl NcrustApp {
             lyric_seq: 0,
             system_dark: true,
             persist: with_io,
+            last_shown_page: None,
             covers_dirty: false,
             last_cover_refresh: None,
         };
@@ -498,8 +521,17 @@ impl NcrustApp {
         }
         self.page = page;
         self.sync_pages(tree);
-        if page == Page::Library && self.session.is_valid() && !self.library_loaded {
-            self.request_library();
+        match page {
+            Page::Home => self.refresh_home(tree),
+            Page::Search => self.refresh_search(tree),
+            Page::Library => {
+                self.sync_library_account(tree);
+                if self.session.is_valid() && !self.library_loaded {
+                    self.request_library();
+                }
+            }
+            Page::Detail => self.refresh_detail(tree),
+            Page::Settings => {}
         }
     }
 
@@ -748,18 +780,94 @@ impl NcrustApp {
         self.login_open = true;
         self.login_unikey = None;
         self.login_modules.clear();
-        self.login_status = self.s().qr_waiting.to_string();
         self.login_polls = 0;
         self.login_next_poll = None;
         self.sync_pages(tree);
-        let _ = self.net_tx.send(Req::QrKey);
+        self.show_login_method(tree, LoginMethod::Web);
+        self.set_login_status(tree, "");
         self.refresh_login(tree);
     }
 
     fn close_login(&mut self, tree: &mut Tree) {
         self.login_open = false;
         self.login_next_poll = None;
+        if let Some(mut child) = self.web_child.take() {
+            let _ = child.kill();
+            let _ = child.wait();
+        }
+        let _ = std::fs::remove_file(&self.web_cookie_path);
         self.sync_pages(tree);
+    }
+
+    fn set_login_status(&self, tree: &mut Tree, text: impl Into<String>) {
+        let text = text.into();
+        let id = match self.login_method {
+            LoginMethod::Web => self.ids.login_web_status,
+            LoginMethod::Qr => self.ids.login_status,
+        };
+        tree.set_status(id, text);
+    }
+
+    fn open_web_login(&mut self, tree: &mut Tree) {
+        if self.web_child.is_some() {
+            self.set_login_status(tree, self.s().login_web_opened);
+            return;
+        }
+        let _ = std::fs::remove_file(&self.web_cookie_path);
+        let exe = std::env::current_exe().unwrap_or_else(|_| "ncrust".into());
+        match std::process::Command::new(exe)
+            .arg("--web-login")
+            .arg(&self.web_cookie_path)
+            .spawn()
+        {
+            Ok(child) => {
+                self.web_child = Some(child);
+                self.set_login_status(tree, self.s().login_web_opened);
+            }
+            Err(e) => {
+                self.set_login_status(tree, format!("无法打开登录窗口：{e}"));
+            }
+        }
+    }
+
+    fn begin_login_check(&mut self, tree: &mut Tree, cookie: String) {
+        self.login_check_seq += 1;
+        self.set_login_status(tree, self.s().login_checking);
+        let _ = self.net_tx.send(Req::CheckLogin {
+            seq: self.login_check_seq,
+            cookie,
+        });
+    }
+
+    fn poll_web_login(&mut self, tree: &mut Tree) {
+        if !self.login_open || self.web_child.is_none() {
+            return;
+        }
+        if self.web_cookie_path.exists() {
+            let cookie = std::fs::read_to_string(&self.web_cookie_path).unwrap_or_default();
+            let _ = std::fs::remove_file(&self.web_cookie_path);
+            if let Some(mut child) = self.web_child.take() {
+                let _ = child.kill();
+                let _ = child.wait();
+            }
+            if !cookie.trim().is_empty() {
+                self.begin_login_check(tree, cookie);
+            } else {
+                self.set_login_status(tree, self.s().login_web_closed);
+            }
+            return;
+        }
+        let exited = self
+            .web_child
+            .as_mut()
+            .and_then(|child| child.try_wait().ok())
+            .flatten()
+            .is_some();
+        if exited {
+            self.web_child = None;
+            let _ = std::fs::remove_file(&self.web_cookie_path);
+            self.set_login_status(tree, self.s().login_web_closed);
+        }
     }
 
     fn refresh_qr(&mut self, tree: &mut Tree) {
@@ -1013,6 +1121,25 @@ impl NcrustApp {
                         self.refresh_login(tree);
                     }
                 },
+                Resp::LoginChecked {
+                    seq,
+                    cookie,
+                    result,
+                } => {
+                    if seq != self.login_check_seq {
+                        continue;
+                    }
+                    match result {
+                        Ok(Some(_)) => self.complete_login(tree, cookie),
+                        Ok(None) => {
+                            self.set_login_status(tree, self.s().login_invalid);
+                        }
+                        Err(e) => {
+                            log::warn!("登录校验失败：{e}");
+                            self.set_login_status(tree, self.s().login_network);
+                        }
+                    }
+                }
                 Resp::Account { account, session } => {
                     self.session = session;
                     if let Some(account) = account {
@@ -1243,6 +1370,16 @@ fn grow_stretch() -> LayoutProps {
         .with_h_align(Align::Stretch)
         .with_v_align(Align::Stretch)
         .with_grow(1.0)
+}
+
+fn invalidate_subtree(tree: &mut Tree, id: WidgetId) {
+    for child in tree.children(id).to_vec() {
+        invalidate_subtree(tree, child);
+        tree.invalidate_measure(child);
+        tree.invalidate_arrange(child);
+    }
+    tree.invalidate_measure(id);
+    tree.invalidate_arrange(id);
 }
 
 fn page_column(tree: &mut Tree, nav: WidgetId) -> (WidgetId, WidgetId) {
@@ -1950,10 +2087,30 @@ impl NcrustApp {
             Page::Settings,
             Page::Detail,
         ];
+        let mut shown = None;
         for (i, page) in pages.into_iter().enumerate() {
             if let Some(id) = self.ids.pages[i] {
                 let visible = !self.player_open && !self.login_open && self.page == page;
                 tree.update_props(id, |p| p.visible = visible);
+                if visible {
+                    shown = Some(id);
+                }
+            }
+        }
+        if let Some(id) = shown {
+            invalidate_subtree(tree, id);
+            if let Some(nav) = self.ids.nav {
+                tree.invalidate_measure(nav);
+                tree.invalidate_arrange(nav);
+            }
+            if self.last_shown_page != Some(id) {
+                self.last_shown_page = Some(id);
+                // 隐藏期间按 0 视口量过的页，第一次显示只排 0 尺寸；显式做一次隐 → 显，
+                // 让框架走完「第二次才按内容区重排」的状态，用户不必切两次菜单。
+                tree.update_props(id, |p| p.visible = false);
+                invalidate_subtree(tree, id);
+                tree.update_props(id, |p| p.visible = true);
+                invalidate_subtree(tree, id);
             }
         }
         if let Some(id) = self.ids.nav {
@@ -2089,12 +2246,6 @@ impl TreeApp for NcrustApp {
         );
         self.ids.nav = Some(nav);
         tree.edit::<MetroNavigationView, _>(nav, |v, _| v.selected = Some(vec![0]));
-        tree.insert_with(
-            nav,
-            Border::new().background(ThemeColor::Background),
-            stretch(),
-        );
-
         // 五页
         let (home_page, home) = page_column(tree, nav);
         let (search_page, search) = page_column(tree, nav);
@@ -2128,8 +2279,11 @@ impl TreeApp for NcrustApp {
                 Ok("player") => self.player_open = true,
                 Ok("login") => {
                     self.login_open = true;
-                    self.login_status = self.s().qr_waiting.to_string();
-                    let _ = self.net_tx.send(Req::QrKey);
+                    match std::env::var("NCRUST_DEBUG_LOGIN").as_deref() {
+                        Ok("qr") => self.show_login_method(tree, LoginMethod::Qr),
+                        Ok("open") => self.open_web_login(tree),
+                        _ => {}
+                    }
                 }
                 _ => {}
             }
@@ -2351,6 +2505,12 @@ impl TreeApp for NcrustApp {
             self.panel = Panel::Queue;
             self.set_player(tree, true);
             self.show_panel(tree, Panel::Queue);
+        } else if Some(from) == self.ids.login_web_tab {
+            self.show_login_method(tree, LoginMethod::Web);
+        } else if Some(from) == self.ids.login_qr_tab {
+            self.show_login_method(tree, LoginMethod::Qr);
+        } else if Some(from) == self.ids.login_web_open {
+            self.open_web_login(tree);
         } else if Some(from) == self.ids.login_refresh {
             self.refresh_qr(tree);
         } else if Some(from) == self.ids.login_back {
@@ -2386,6 +2546,7 @@ impl TreeApp for NcrustApp {
         self.drain_net(tree);
         self.drain_audio(tree);
         self.poll_qr();
+        self.poll_web_login(tree);
 
         if let Some(edited) = self.search_edited
             && edited.elapsed() >= Duration::from_millis(500)
@@ -3124,6 +3285,7 @@ impl NcrustApp {
     }
 
     fn build_login(&mut self, tree: &mut Tree, parent: WidgetId) {
+        // 对齐 Windows LoginPage：独立登录层，网页登录（独立窗口）为主、扫码为辅。
         let page = tree.insert_with(
             parent,
             Border::new().background(ThemeColor::Background),
@@ -3141,40 +3303,109 @@ impl NcrustApp {
         );
         let col = tree.insert_with(
             outer,
-            Stack::column().with_spacing(12.0),
+            Stack::column().with_spacing(16.0),
             LayoutProps::default()
-                .with_width(420.0)
+                .with_width(560.0)
                 .with_h_align(Align::Center),
         );
+        let head = tree.insert(col, Stack::row().with_spacing(8.0));
         tree.insert(
-            col,
-            Label::new(self.s().qr_title).style(tree.theme().typography.subheader),
+            head,
+            Label::new(self.s().login_title).style(tree.theme().typography.subheader),
         );
-        let qr = tree.insert_with(
+        let gap = tree.insert_with(head, Border::new(), LayoutProps::default().with_grow(1.0));
+        let _ = gap;
+        let web_tab = tree.insert(head, MetroButton::accent(self.s().login_web));
+        self.ids.login_web_tab = Some(web_tab);
+        let qr_tab = tree.insert(head, MetroButton::new(self.s().login_qr));
+        self.ids.login_qr_tab = Some(qr_tab);
+        let close = tree.insert(head, MetroButton::new(self.s().login_close));
+        self.ids.login_back = Some(close);
+
+        let web_panel = tree.insert_with(
             col,
+            Stack::column().with_spacing(12.0),
+            LayoutProps::default().with_width(560.0),
+        );
+        self.ids.login_web_panel = Some(web_panel);
+        tree.insert(
+            web_panel,
+            Label::new(self.s().login_web_how)
+                .style(tree.theme().typography.body)
+                .color(ThemeColor::OnSurfaceVariant)
+                .wrap(Some(3)),
+        );
+        let open = tree.insert(web_panel, MetroButton::accent(self.s().login_web_open));
+        self.ids.login_web_open = Some(open);
+        let web_status = tree.insert(
+            web_panel,
+            Label::new("")
+                .style(tree.theme().typography.body_small)
+                .color(ThemeColor::OnSurfaceVariant),
+        );
+        self.ids.login_web_status = Some(web_status);
+
+        let qr_panel = tree.insert_with(
+            col,
+            Stack::column().with_spacing(12.0),
+            LayoutProps::default().with_width(560.0).with_visible(false),
+        );
+        self.ids.login_qr_panel = Some(qr_panel);
+        let qr = tree.insert_with(
+            qr_panel,
             Image::raster(Icon::default()),
             LayoutProps::default().with_width(256.0).with_height(256.0),
         );
         self.ids.login_qr = Some(qr);
         let status = tree.insert(
-            col,
+            qr_panel,
             Label::new(self.s().qr_waiting)
                 .style(tree.theme().typography.body)
                 .color(ThemeColor::OnSurfaceVariant),
         );
         self.ids.login_status = Some(status);
-        let row = tree.insert(col, Stack::row().with_spacing(8.0));
+        let row = tree.insert(qr_panel, Stack::row().with_spacing(8.0));
         let refresh = tree.insert(row, MetroButton::accent(self.s().qr_refresh));
         self.ids.login_refresh = Some(refresh);
-        let back = tree.insert(row, MetroButton::new(self.s().back));
-        self.ids.login_back = Some(back);
         tree.insert(
-            col,
+            qr_panel,
             Label::new(self.s().login_how)
                 .style(tree.theme().typography.body_small)
-                .color(ThemeColor::OnSurfaceVariant)
-                .wrap(Some(2)),
+                .color(ThemeColor::OnSurfaceVariant),
         );
+    }
+
+    fn show_login_method(&mut self, tree: &mut Tree, method: LoginMethod) {
+        self.login_method = method;
+        if let Some(id) = self.ids.login_web_panel {
+            tree.update_props(id, |p| p.visible = method == LoginMethod::Web);
+        }
+        if let Some(id) = self.ids.login_qr_panel {
+            tree.update_props(id, |p| p.visible = method == LoginMethod::Qr);
+        }
+        if let Some(id) = self.ids.login_web_tab {
+            tree.edit::<MetroButton, _>(id, |b, _| {
+                b.kind = if method == LoginMethod::Web {
+                    ButtonKind::Accent
+                } else {
+                    ButtonKind::Standard
+                };
+            });
+        }
+        if let Some(id) = self.ids.login_qr_tab {
+            tree.edit::<MetroButton, _>(id, |b, _| {
+                b.kind = if method == LoginMethod::Qr {
+                    ButtonKind::Accent
+                } else {
+                    ButtonKind::Standard
+                };
+            });
+        }
+        if method == LoginMethod::Qr && self.login_unikey.is_none() && self.login_modules.is_empty()
+        {
+            self.login_status = self.s().qr_waiting.to_string();
+            self.refresh_qr(tree);
+        }
     }
 }
 
@@ -3372,6 +3603,47 @@ mod tests {
             !h.tree.has_active_transition(list),
             "切歌词行不应重放入场动画"
         );
+    }
+
+    #[test]
+    fn switching_pages_renders_content_on_first_visit() {
+        let (mut app, mut h) = harness();
+        let nav = app.ids.nav.expect("导航");
+        for index in [1usize, 2, 3, 0] {
+            app.on_action(
+                &mut h.tree,
+                nav,
+                Box::new(NavigationItemInvoked(index)) as Action,
+            );
+            pump(&mut app, &mut h);
+            let page = app.ids.pages[index].expect("页");
+            let children = h.tree.children(page).to_vec();
+            assert!(!children.is_empty(), "导航项 {index} 页面没有内容");
+            let first = children[0];
+            assert!(
+                h.rect(first).size.height > 10.0,
+                "导航项 {index} 首个子节点高度 {}，页面没有真正排版",
+                h.rect(first).size.height
+            );
+        }
+    }
+
+    #[test]
+    fn login_defaults_to_web_and_switches_to_qr() {
+        let (mut app, mut h) = harness();
+        app.open_login(&mut h.tree);
+        pump(&mut app, &mut h);
+        assert_eq!(app.login_method, LoginMethod::Web);
+        let web = app.ids.login_web_panel.expect("网页登录面板");
+        let qr = app.ids.login_qr_panel.expect("扫码面板");
+        assert!(h.tree.props(web).unwrap().visible);
+        assert!(!h.tree.props(qr).unwrap().visible);
+        let qr_tab = app.ids.login_qr_tab.expect("扫码页签");
+        h.click(qr_tab);
+        pump(&mut app, &mut h);
+        assert_eq!(app.login_method, LoginMethod::Qr);
+        assert!(!h.tree.props(web).unwrap().visible);
+        assert!(h.tree.props(qr).unwrap().visible);
     }
 
     #[test]

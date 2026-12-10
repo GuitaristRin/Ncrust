@@ -10,5 +10,6 @@ pub mod net;
 pub mod strings;
 pub mod theme;
 pub mod ui;
+pub mod web_login;
 
 pub use ui::NcrustApp;

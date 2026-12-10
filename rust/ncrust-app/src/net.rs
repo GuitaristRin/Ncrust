@@ -67,6 +67,10 @@ pub enum Req {
         key: String,
     },
     Account,
+    CheckLogin {
+        seq: u64,
+        cookie: String,
+    },
     Shutdown,
 }
 
@@ -134,6 +138,11 @@ pub enum Resp {
     Account {
         account: Option<Account>,
         session: SessionState,
+    },
+    LoginChecked {
+        seq: u64,
+        cookie: String,
+        result: Result<Option<Account>, String>,
     },
 }
 
@@ -305,6 +314,14 @@ fn handle(client: &mut Client, req: Req) -> Option<Resp> {
                 .map(|poll| (poll.code, poll.cookie))
                 .map_err(|e| e.to_string()),
         }),
+        Req::CheckLogin { seq, cookie } => {
+            let probe = Client::new(Some(cookie.clone()));
+            Some(Resp::LoginChecked {
+                seq,
+                cookie,
+                result: probe.account().map_err(|e| e.to_string()),
+            })
+        }
         Req::Account => {
             let result = client.account();
             let session = match &result {
