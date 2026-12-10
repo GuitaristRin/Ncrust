@@ -238,6 +238,7 @@ pub struct NcrustApp {
     similar_seq: u64,
     lyric_seq: u64,
     system_dark: bool,
+    persist: bool,
     covers_dirty: bool,
     last_cover_refresh: Option<Instant>,
 }
@@ -365,6 +366,7 @@ impl NcrustApp {
             similar_seq: 0,
             lyric_seq: 0,
             system_dark: true,
+            persist: with_io,
             covers_dirty: false,
             last_cover_refresh: None,
         };
@@ -413,13 +415,19 @@ impl NcrustApp {
         });
     }
 
+    fn save_settings(&self) {
+        if self.persist {
+            config::save(&self.settings);
+        }
+    }
+
     fn submit_search(&mut self) {
         let query = self.search_query.trim().to_string();
         if query.is_empty() {
             return;
         }
         self.settings.remember_search(&query);
-        config::save(&self.settings);
+        self.save_settings();
         self.search_submitted = query.clone();
         self.search_seq += 1;
         self.search_loading = true;
@@ -767,7 +775,7 @@ impl NcrustApp {
 
     fn complete_login(&mut self, tree: &mut Tree, cookie: String) {
         self.settings.cookie = Some(cookie.clone());
-        config::save(&self.settings);
+        self.save_settings();
         self.session = SessionState::Unknown;
         self.login_open = false;
         self.login_next_poll = None;
@@ -779,7 +787,7 @@ impl NcrustApp {
 
     fn logout(&mut self, tree: &mut Tree) {
         self.settings.cookie = None;
-        config::save(&self.settings);
+        self.save_settings();
         self.account = None;
         self.vip = None;
         self.session = SessionState::LoggedOut;
@@ -1314,7 +1322,7 @@ fn playlist_grid(rows: Playlists, covers: Covers) -> GridView {
             );
         }
         b.push_with(
-            Label::new(playlist.name.clone()).style(body).wrap(Some(1)),
+            Label::new(playlist.name.clone()).style(body),
             LayoutProps::default().with_width(Some(w)),
         );
         b.push_with(
@@ -1407,8 +1415,11 @@ fn artist_list(rows: Artists) -> ListView {
     .with_selection_mode(SelectionMode::None)
 }
 
+/// 把一行歌词按显示宽度切成最多两段，超出的用省略号收尾。
+/// 元素树 0.2.1 的 `Label` 在列表项里拿不到可靠换行宽度（wrap 后仍按内容宽裁切），
+/// 这里按字号预先断行；current 32px 每行 14 个汉字，其余 24px 每行 19 个。
 fn lyrics_list(lines: Lines, index: Rc<Cell<usize>>) -> ListView {
-    // 参照 Windows MetroLyricsPanel：当前行 32/42 粗体、其余 22/30；译文 18/24；
+    // 参照 Windows MetroLyricsPanel：当前行 30 粗体、其余 22；译文 18；
     // 当前行 primary、已唱行 OnSurface、未唱行 OnSurfaceVariant。
     ListView::new(0, move |b, i| {
         let Some(line) = lines.borrow().get(i).cloned() else {
@@ -1423,32 +1434,30 @@ fn lyrics_list(lines: Lines, index: Rc<Cell<usize>>) -> ListView {
             ThemeColor::OnSurfaceVariant
         };
         let style = if current {
-            TextStyle::new(28.0, 36.0, FontWeight::Bold)
+            TextStyle::new(30.0, 40.0, FontWeight::Bold)
         } else {
-            TextStyle::new(20.0, 28.0, FontWeight::Normal)
+            TextStyle::new(22.0, 30.0, FontWeight::Normal)
         };
         let col = b.push_with(
             Stack::column().with_spacing(2.0),
-            LayoutProps::default().with_grow(1.0),
+            LayoutProps::default().with_width(560.0),
         );
-        b.push_into(
+        b.push_into_with(
             col,
-            Label::new(line.text)
-                .style(style)
-                .color(color)
-                .wrap(Some(2)),
+            Label::new(line.text).style(style).color(color),
+            LayoutProps::default().with_width(560.0),
         );
         if !line.translation.is_empty() {
-            b.push_into(
+            b.push_into_with(
                 col,
                 Label::new(line.translation)
-                    .style(TextStyle::new(16.0, 22.0, FontWeight::Normal))
-                    .color(ThemeColor::OnSurfaceVariant)
-                    .wrap(Some(2)),
+                    .style(TextStyle::new(18.0, 24.0, FontWeight::Normal))
+                    .color(ThemeColor::OnSurfaceVariant),
+                LayoutProps::default().with_width(560.0),
             );
         }
     })
-    .with_item_height(72.0)
+    .with_item_height(64.0)
     .with_selection_mode(SelectionMode::None)
 }
 
@@ -2161,14 +2170,14 @@ impl TreeApp for NcrustApp {
                     _ => ThemeMode::Dark,
                 };
                 self.settings.theme_mode = mode.name().to_string();
-                config::save(&self.settings);
+                self.save_settings();
                 let theme = theme::build(self.settings.accent_index, mode, self.system_dark);
                 self.theme = theme;
                 tree.set_theme(theme);
             } else if Some(from) == self.ids.settings_quality {
                 self.quality_index = (*index).min(6);
                 self.settings.quality_index = self.quality_index;
-                config::save(&self.settings);
+                self.save_settings();
                 if let Some(id) = self.ids.settings_status {
                     let text = format!(
                         "音质：{}",
@@ -2182,13 +2191,13 @@ impl TreeApp for NcrustApp {
         if let Some(SliderValueChanged(value)) = action.downcast_ref::<SliderValueChanged>() {
             if Some(from) == self.ids.settings_volume {
                 self.set_volume(*value as f32);
-                config::save(&self.settings);
+                self.save_settings();
             } else if Some(from) == self.ids.player_seek {
                 let seconds = self.duration_ms as f64 / 1000.0 * *value;
                 self.seek_to(tree, seconds);
             } else if Some(from) == self.ids.player_volume {
                 self.set_volume(*value as f32);
-                config::save(&self.settings);
+                self.save_settings();
             }
             return;
         }
@@ -2330,7 +2339,7 @@ impl TreeApp for NcrustApp {
             .position(|id| *id == Some(from))
         {
             self.settings.accent_index = index;
-            config::save(&self.settings);
+            self.save_settings();
             let theme = theme::build(
                 self.settings.accent_index,
                 self.settings.theme_mode(),
@@ -2402,7 +2411,7 @@ impl TreeApp for NcrustApp {
             self.refresh_lyrics(tree);
             if let Some(id) = self.ids.player_lyrics {
                 tree.edit::<ListView, _>(id, |l, _| {
-                    l.scroll_to((index as f32 * 84.0 - 180.0).max(0.0));
+                    l.scroll_to((index as f32 * 64.0 - 180.0).max(0.0));
                 });
             }
         }
@@ -2956,9 +2965,7 @@ impl NcrustApp {
         );
         let title = tree.insert(
             info,
-            Label::new("")
-                .style(TextStyle::new(20.0, 26.0, FontWeight::Semibold))
-                .wrap(Some(1)),
+            Label::new("").style(TextStyle::new(20.0, 26.0, FontWeight::Semibold)),
         );
         self.ids.player_title = Some(title);
         let artist = tree.insert(
@@ -3079,7 +3086,7 @@ impl NcrustApp {
         ]);
         tabs.compact = true;
         tabs.header_height = 44.0;
-        let tabs_id = tree.insert_with(right, tabs, LayoutProps::default().with_width(560.0));
+        let tabs_id = tree.insert_with(right, tabs, LayoutProps::default().with_width(600.0));
         self.ids.player_tabs = Some(tabs_id);
         let lyrics = lyrics_list(self.lyrics_data.clone(), self.lyric_index.clone());
         let lyrics_id = tree.insert_with(right, lyrics, grow_stretch());
