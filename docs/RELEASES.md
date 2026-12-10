@@ -16,7 +16,7 @@ Ncrust 在同一个仓库里发布多个平台，各平台**版本线独立**。
 | Android（通用包） | 1.5.0 | [`CrateStack-20261210A`](https://github.com/GuitaristRin/Ncrust/releases/tag/CrateStack-20261210A) | [`ncrust-android-universal-1.5.0.apk`](https://github.com/GuitaristRin/Ncrust/releases/download/CrateStack-20261210A/ncrust-android-universal-1.5.0.apk) | 2026-12-10（草稿） |
 | Windows（UWP，x64） | 1.0.5 | [`CrateStack-20261210A`](https://github.com/GuitaristRin/Ncrust/releases/tag/CrateStack-20261210A) | [`.appinstaller`](https://github.com/GuitaristRin/Ncrust/releases/download/CrateStack-20261210A/ncrust-windows-x86_64-1.0.5.appinstaller) · [`.msix`](https://github.com/GuitaristRin/Ncrust/releases/download/CrateStack-20261210A/ncrust-windows-x86_64-1.0.5.msix) · [`.cer`](https://github.com/GuitaristRin/Ncrust/releases/download/CrateStack-20261210A/ncrust-windows-x86_64-1.0.5.cer) | 2026-12-10（草稿） |
 | Windows Phone（Lumia 950 等） | — | — | — | 计划中 |
-| Linux（x86_64，Wayland） | 0.1.0 | [`CrateStack-20261210A`](https://github.com/GuitaristRin/Ncrust/releases/tag/CrateStack-20261210A) | [`ncrust-linux-x86_64-0.1.0.tar.gz`](https://github.com/GuitaristRin/Ncrust/releases/download/CrateStack-20261210A/ncrust-linux-x86_64-0.1.0.tar.gz) | 2026-12-10（草稿） |
+| Linux（x86_64，Wayland） | 0.1.0 | [`CrateStack-20261210A`](https://github.com/GuitaristRin/Ncrust/releases/tag/CrateStack-20261210A) | [`ncrust-linux-x86_64-0.1.0.tar.gz`](https://github.com/GuitaristRin/Ncrust/releases/download/CrateStack-20261210A/ncrust-linux-x86_64-0.1.0.tar.gz) · [AUR `ncrust-bin`](https://aur.archlinux.org/packages/ncrust-bin) | 2026-12-10 |
 | macOS | — | — | — | 计划中 |
 
 > 注意：`CrateStack-20261015A` 里的 Android 1.4.0 与 Windows 1.0.2 都**不含**次日提交的
@@ -54,7 +54,8 @@ Ncrust 在同一个仓库里发布多个平台，各平台**版本线独立**。
 
 ## Linux 下载与运行
 
-- 资产：`ncrust-linux-x86_64-0.1.0.tar.gz`（内含 `ncrust` 二进制、`README.md`、`AGENTS.md`）。
+- Arch Linux：`yay -S ncrust-bin`（AUR 包 `ncrust-bin`，维护者 Takahashi Rinta）。
+- 通用资产：`ncrust-linux-x86_64-0.1.0.tar.gz`（内含 `ncrust` 二进制、`README.md`、`AGENTS.md`）。
 - 解压后在 Wayland 会话中直接运行 `./ncrust`；首次启动不需要配置文件。
 - 运行依赖：GTK3 与 WebKitGTK 4.1（网页登录用），PipeWire 或 ALSA 音频输出。
   没有 WebKitGTK 时扫码登录仍可用。
