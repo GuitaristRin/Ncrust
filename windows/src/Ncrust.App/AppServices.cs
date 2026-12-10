@@ -1,3 +1,4 @@
+using System;
 using Ncrust.Core.Account;
 using Ncrust.Core.Api;
 using Ncrust.Core.Audio;
@@ -167,6 +168,22 @@ namespace Ncrust
             {
                 http.Cookie = cookie;
             }
+
+            // 服务端轮换 Set-Cookie（MUSIC_U 会定期换新）后只落盘，不走登录/退出入口：
+            // 走那边会把一次轮换当成换账号（清歌单面板状态、重置 xeapi 会话），
+            // 而真正的「会话失效」判定在 SessionMonitor 里（GitHub #45）。
+            http.CookieRotated += rotated =>
+            {
+                try
+                {
+                    Credentials.SetCookie(rotated);
+                }
+                catch (Exception ex)
+                {
+                    // 落盘失败不能影响这次请求：内存里的 cookie 已经更新，进程内仍可用。
+                    App.WriteCrashLog(ex);
+                }
+            };
 
             return http;
         }

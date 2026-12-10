@@ -64,6 +64,17 @@ namespace Ncrust.Core.Net
         public string? Cookie { get; set; }
 
         /// <summary>
+        /// 服务端通过 <c>Set-Cookie</c> 轮换/删除登录态字段后触发，参数是合并后的完整 cookie 串
+        /// （<see cref="Cookie"/> 此时已更新）。订阅方负责落盘 —— 仓库里是 <c>Ncrust.App.AppServices</c>
+        /// 直接写 <c>ICredentialStore</c>，**不走登录 / 退出入口**，避免轮换被当成换账号（GitHub #45）。
+        ///
+        /// 只对「本来就有 <c>MUSIC_U</c>」或「本次下发带上了 <c>MUSIC_U</c>」的合并结果触发：
+        /// 未登录时服务端也会下发设备 cookie，写进持久化登录态会让界面误判成已登录。
+        /// 合并规则见 <see cref="CookieJarStore"/>；主域白名单之外（易盾等风控域）一律忽略。
+        /// </summary>
+        public event Action<string>? CookieRotated;
+
+        /// <summary>
         /// 需登录接口返回 301（用户未登录）时的就地信号，由会话监视器订阅
         /// （见 <c>Ncrust.Core.Account.SessionMonitor</c> 与 <c>spec/api/entitlement.md</c> §状态模型）。
         ///
@@ -96,6 +107,61 @@ namespace Ncrust.Core.Net
             AutomaticDecompression = DecompressionMethods.GZip | DecompressionMethods.Deflate,
         };
 
+        /// <summary>
+        /// 所有请求的唯一出口：发出去之后先吃掉响应里的 <c>Set-Cookie</c> 再交还调用方。
+        ///
+        /// 为什么要在这里做：网易会轮换 <c>MUSIC_U</c>，客户端只存登录时那一次的话，旧值最终失效，
+        /// 表现就是「每隔几天自动退出登录」（GitHub #45）。轮换是**响应**下发的，只有拿到响应的这一层
+        /// 看得见；各调用点散落在 9 处，统一收在这里才不会漏。
+        /// </summary>
+        private async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            var response = await _client.SendAsync(request, cancellationToken).ConfigureAwait(false);
+            CaptureCookieRotation(response);
+            return response;
+        }
+
+        /// <summary>
+        /// 把响应里的 <c>Set-Cookie</c> 合并进 <see cref="Cookie"/>，有变化才触发 <see cref="CookieRotated"/>。
+        ///
+        /// 这里只更新内存并通知；**不**在这里清「已登录」标记，也不触发登录/退出流程 ——
+        /// 轮换期间的一次失败不该被放大成永久登出（301 的处理在 <c>SessionMonitor</c> 那边）。
+        /// </summary>
+        private void CaptureCookieRotation(HttpResponseMessage response)
+        {
+            try
+            {
+                if (!response.Headers.TryGetValues("Set-Cookie", out var values))
+                {
+                    return;
+                }
+
+                var host = response.RequestMessage?.RequestUri?.Host;
+                if (string.IsNullOrEmpty(host))
+                {
+                    return;
+                }
+
+                var merged = CookieJarStore.Merge(Cookie, host, values);
+                if (merged == null || !CookieJarStore.ShouldPersist(Cookie, merged))
+                {
+                    return;
+                }
+
+                if (merged == Cookie)
+                {
+                    return;
+                }
+
+                Cookie = merged;
+                CookieRotated?.Invoke(merged);
+            }
+            catch
+            {
+                // 解析 / 订阅方抛错都不能影响这次请求本身：cookie 保持原样，下一次响应还有机会。
+            }
+        }
+
         /// <summary>eapi POST。<paramref name="useInterface"/> 为 true 时打到 interface3（取歌曲 URL 用）。</summary>
         public async Task<HttpResponseMessage> EapiPostAsync(
             string path,
@@ -115,7 +181,7 @@ namespace Ncrust.Core.Net
             using (var request = new HttpRequestMessage(HttpMethod.Post, fullUrl) { Content = content })
             {
                 ApplyCommonHeaders(request, Ua);
-                return await _client.SendAsync(request, cancellationToken).ConfigureAwait(false);
+                return await SendAsync(request, cancellationToken).ConfigureAwait(false);
             }
         }
 
@@ -184,7 +250,7 @@ namespace Ncrust.Core.Net
                 request.Headers.TryAddWithoutValidation("User-Agent", IosUa);
                 request.Headers.TryAddWithoutValidation("Referer", "https://music.163.com/");
                 request.Headers.TryAddWithoutValidation("Cookie", cookieStr.ToString());
-                return await _client.SendAsync(request, cancellationToken).ConfigureAwait(false);
+                return await SendAsync(request, cancellationToken).ConfigureAwait(false);
             }
         }
 
@@ -260,7 +326,7 @@ namespace Ncrust.Core.Net
             {
                 request.Headers.TryAddWithoutValidation("User-Agent", ua);
                 request.Headers.TryAddWithoutValidation("Cookie", BuildHeaderCookie(header));
-                return await _client.SendAsync(request, cancellationToken).ConfigureAwait(false);
+                return await SendAsync(request, cancellationToken).ConfigureAwait(false);
             }
         }
 
@@ -396,7 +462,7 @@ namespace Ncrust.Core.Net
                     request.Headers.TryAddWithoutValidation("Cookie", cookieHeader);
                 }
 
-                return await _client.SendAsync(request, cancellationToken).ConfigureAwait(false);
+                return await SendAsync(request, cancellationToken).ConfigureAwait(false);
             }
         }
 
@@ -486,7 +552,7 @@ namespace Ncrust.Core.Net
             using (var request = new HttpRequestMessage(HttpMethod.Get, host + path))
             {
                 ApplyCommonHeaders(request, Ua);
-                using (var response = await _client.SendAsync(request, cancellationToken).ConfigureAwait(false))
+                using (var response = await SendAsync(request, cancellationToken).ConfigureAwait(false))
                 {
                     return await response.Content.ReadAsStringAsync().ConfigureAwait(false);
                 }
@@ -503,7 +569,7 @@ namespace Ncrust.Core.Net
             using (var request = new HttpRequestMessage(HttpMethod.Post, BaseUrl + path) { Content = content })
             {
                 ApplyCommonHeaders(request, Ua);
-                return await _client.SendAsync(request, cancellationToken).ConfigureAwait(false);
+                return await SendAsync(request, cancellationToken).ConfigureAwait(false);
             }
         }
 
@@ -582,7 +648,7 @@ namespace Ncrust.Core.Net
                 {
                     request.Headers.TryAddWithoutValidation("User-Agent", XeapiIdentity.UserAgent);
                     request.Headers.TryAddWithoutValidation("Cookie", "deviceId=" + state.DeviceId);
-                    using (var response = await _client.SendAsync(request, cancellationToken).ConfigureAwait(false))
+                    using (var response = await SendAsync(request, cancellationToken).ConfigureAwait(false))
                     {
                         var text = await response.Content.ReadAsStringAsync().ConfigureAwait(false);
                         return ParsePublicKeyResponse(text, nonce);
@@ -706,7 +772,7 @@ namespace Ncrust.Core.Net
 
             using (request)
             {
-                return await _client.SendAsync(request, cancellationToken).ConfigureAwait(false);
+                return await SendAsync(request, cancellationToken).ConfigureAwait(false);
             }
         }
 
@@ -719,7 +785,7 @@ namespace Ncrust.Core.Net
                     HttpMethod.Get, "https://ac.dun.163yun.com/v3/b?pn=YD00000558929251"))
                 {
                     request.Headers.TryAddWithoutValidation("User-Agent", XeapiIdentity.UserAgent);
-                    using (var response = await _client.SendAsync(request, cancellationToken).ConfigureAwait(false))
+                    using (var response = await SendAsync(request, cancellationToken).ConfigureAwait(false))
                     {
                         var text = await response.Content.ReadAsStringAsync().ConfigureAwait(false);
                         return ParseAntiCheatToken(text);
