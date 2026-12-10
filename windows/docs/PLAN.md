@@ -435,6 +435,47 @@ limit 必须与界面一致。
 - **身份矩阵**：见 `spec/api/login.md` 新增一节 —— 各通道的身份是**按需不同**、不可统一（统一会
   403 / 静默降权 / 上报不入账），正确约束是「同一通道内四个字段自洽」。
 
+## 真机验证（2026-12-10，#36 的兜底路径，Sony XQ-ES72 / Android 16）
+
+设备：`HQ645D0044`（Sony XQ-ES72，Android 16 / SDK 36）。把 release 包（R8，本机开发密钥）
+`adb install -r` 覆盖上去，签名相同，所以登录态与队列都保留。
+
+**先说清一件事**：`settings put global always_finish_activities 1` 在这台机器上**没有**把
+后台的 Activity 结束掉 —— 因为前台服务让进程始终是 `foreground` 状态，系统不会去回收它的
+Activity。所以「Activity 被系统回收」这个具体场景没法用开关直接复刻（三星上会，本机不会）。
+改用**等价且更彻底**的方式：先 `am force-stop`（完全没有界面），再以服务意图驱动同一段代码。
+
+三条实测（logcat 原文）：
+
+```
+# 1) 手动下一首，且完全没有界面
+D PlaybackService: background navigate forward=true natural=false actual=-1 mode=4 plan=Play(index=6 queue=29 shuffle=0@0)
+D PlaybackService: Playing: songId=399355006 title=Spiridus
+
+# 2) 自然结束，同样没有界面（seek 到 315s 等它播完）
+D PlaybackService: STATE_ENDED count=1 index=0 songId=399355006
+D PlaybackService: natural end -> background (no ui callback)
+D PlaybackService: background navigate forward=true natural=true actual=399355006 mode=4 plan=Play(index=7 queue=29 shuffle=0@0)
+D PlaybackService: Playing: songId=399353973 title=JSDF
+
+# 3) 界面还在时的媒体键（KEYCODE_MEDIA_NEXT）
+D PlaybackService: media command next (legacy session)
+D PlaybackService: navigate next -> ui
+D MainScreen: playNext natural=false mode=4 index=3 step=Play(index=4, shuffledPosition=-1)
+D PlaybackService: Playing: songId=399355005 title=Campaign Menu
+```
+
+结论：**「命令到了、能落地的人不在了」这一支已经真机跑通**，取链 / 起播 / 落盘新索引都正常。
+另外观察到通知去重按要求生效（`notification unchanged, skip rebuild` 出现在同一首歌的第二次
+调用上，不是切歌那次）。
+
+### 顺带发现的限制（未修，记录备查）
+
+系统反复打 `MediaResumeListener: Cannot resume … MediaBrowser: onConnectFailed`：SystemUI 的
+「继续播放」卡片按平台 `android.media.browse.MediaBrowserService` 的 action 去绑服务，而 media3 的
+`MediaLibraryService` 不实现这个 action，所以**重启 / 强停之后系统级的「继续播放」永远不出现**。
+它不影响通知栏与锁屏的媒体控件（那是 MediaStyle + MediaSession），与 #36 无关，但属于已知缺口。
+
 ## 当前状态速览
 
 - **阶段 1（Ncrust.Core）全部完成**，Core 测试 449 个通过（含均衡器、INFINITY 续播、会话失效确认、cookie 轮换判据）；
