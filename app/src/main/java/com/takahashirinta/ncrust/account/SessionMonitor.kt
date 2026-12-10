@@ -25,15 +25,16 @@ import kotlinx.coroutines.launch
  *  - 回前台且距上次判定 ≥ 30 分钟一次（[onResume]）；
  *  - 任一需登录接口返回 301 时立即转 `Expired`（[reportApiCode]），但不因此清 cookie。
  *
- * 清 cookie 的策略（2026-12，issue #45「每隔几天自动退出登录」）：
+ * 清 cookie 的策略（2026-12，issue #45「每隔几天自动退出登录」，第二轮已改为「从不自动清」）：
  *  - 单次 301 **只翻状态**（`Expired` 横幅），持久化 cookie 保留 —— 网易轮换 `MUSIC_U` 后
  *    旧值会被部分接口先拒绝，风控偶发也会回 301，此时清 cookie 等于把用户永久踢回未登录；
  *  - 保留的 cookie 让后续复核有机会恢复：`account/get` 回到 `Valid` 时状态自动复原、横幅消失；
- *  - 只有 `account/get` 复核**连续** [EXPIRY_CONFIRMATIONS] 次明确失效（`account` 为空）才清掉
- *    持久化 cookie（[markConfirmedExpired]）；
- *  - 用户主动退出（[onLoggedOut]）仍立即清。
+ *  - `account/get` 连续 [EXPIRY_CONFIRMATIONS] 次明确失效也**只翻状态**（[markConfirmedExpired]）：
+ *    服务端真失效时横幅不会自己消失，用户看到的结果与以前一样，但客户端不再自毁凭据；
+ *  - **只有用户主动退出**（[onLoggedOut]）才清 cookie。
  *
- * 清 cookie 时**保留**「曾登录」标记与 `LibraryManager` 的本地收藏缓存：会话失效不是用户数据失效。
+ * 这条线交给用户判断，客户端只负责如实呈现：会话失效不是用户数据失效，「曾登录」标记与
+ * `LibraryManager` 的本地收藏缓存始终保留。
  */
 object SessionMonitor {
     private const val TAG = "SessionMonitor"
@@ -118,7 +119,7 @@ object SessionMonitor {
      * 用户主动退出登录：清掉持久化 cookie 与「曾登录」标记，回到 `LoggedOut`。
      *
      * 必须与「失效」区分：退出是用户的选择，再显示「登录已失效 · 重新登录」就成了骚扰。
-     * 这里是唯一「立即清」的入口之一（另一处是 [markConfirmedExpired]）；调用方即使已经
+     * 这是**唯一**会立即清 cookie 的入口（失效判定一律只翻状态）；调用方即使已经
      * 自己清过 cookie，这里也必须保持幂等。
      */
     fun onLoggedOut(context: Context) {
@@ -127,7 +128,7 @@ object SessionMonitor {
         prefs(app).edit().remove(KEY_WAS_LOGGED_IN).apply()
         expiryConfirmation.reset()
         expiryGeneration++
-        if (CookieManager.hasCookie(app)) CookieManager.clearCookie(app)
+        CookieManager.clearCookie(app)
         RetrofitClient.updateCookie(null)
         _state.value = SessionState.LoggedOut
     }
@@ -180,25 +181,25 @@ object SessionMonitor {
 
     /**
      * 已确认失效（`account/get` 连续 [EXPIRY_CONFIRMATIONS] 次 `account` 为空）：
-     * 现在才清掉持久化 cookie（请求层同步置空），保留「曾登录」标记与本地收藏缓存。
+     * 转 `Expired`（界面挂失效横幅 + 重新登录入口），**但不再删除持久化 cookie**。
      *
-     * 清掉之后不再携带死 cookie 发请求；界面仍是 `Expired`（[deriveSession] 在
-     * `hasCookie = true` 下继续判 `Expired`），横幅文案据此说「已失效」而不是「未登录」。
+     * 为什么不清（issue #45 第二轮）：网易回 301 既可能是真失效，也可能是轮换 / 风控期间的
+     * 瞬时拒绝。旧实现到这里就清 cookie，等于把一次抖动固化成「必须重新登录」；保留凭证时
+     * 两种情况的用户可见结果都不变（真失效时横幅不会自己消失），但瞬时抖动还有机会被下一次
+     * 复核复原成 `Valid`。只有用户主动退出才清（[onLoggedOut]）。
      */
     private fun markConfirmedExpired(context: Context) {
         val app = context.applicationContext
         appContext = app
-        val hadCookie = CookieManager.hasCookie(app)
         expiryGeneration++
         expiryConfirmation.reset()
-        if (hadCookie) {
-            CookieManager.clearCookie(app)
-            RetrofitClient.updateCookie(null)
-            Log.w(TAG, "account/get 连续 $EXPIRY_CONFIRMATIONS 次确认失效：已清持久化 cookie，本地收藏缓存保留")
-        } else {
-            // 已经清过（曾登录标记还在）：不再重复落盘，只维持 Expired。
-            Log.w(TAG, "account/get 连续 $EXPIRY_CONFIRMATIONS 次确认失效：本机已无 cookie")
-        }
+        // 这里刻意**不**清 cookie：凭据留着才有「自己恢复」的可能。日志里只记有没有凭证，
+        // 绝不记 cookie 内容。
+        Log.w(
+            TAG,
+            "account/get 连续 $EXPIRY_CONFIRMATIONS 次确认失效：保留 cookie 等复核，" +
+                "hasCredential=${CookieManager.hasCookie(app)}"
+        )
         _state.value = SessionState.Expired
     }
 
