@@ -277,7 +277,7 @@ Android 逐像素一致；Kanesumi.Xaml 提供 token 与基础控件，页面层
 | issue | 结论 | 证据 |
 |---|---|---|
 | #42 上一首变成回到开头 | 旧实现把 `SINGLE` 与「队列退不动」合并在一个分支，于是 INFINITY（FM / 相似无限）与 SHUFFLE 首项也被 `Seek(0)`。改为按 Android `playPrevious` 逐分支落地：SINGLE 回开头、INFINITY 不动、SHUFFLE 首项不动、其余后退一步。入口加 `App.Trace`（模式 / 索引 / 队列长度 / 列表项数） | `spec/fixtures/queue` 新增 previous / next 夹具（`709c5f5`）+ Core 测试；**四个分支已真机验证**，见下节 |
-| #38 定时播放（Windows 侧缺失） | 新增 `Playback/SleepTimer`（15/30/45/60 分钟，到点暂停）+ 设置页「播放」分组的下拉与「剩余 MM:SS」状态行 | 构建通过；本机点击验收：选中 15 分钟 → 「剩余 14:58 后自动暂停」→ 倒计时递减（14:58 → 14:44 → 14:30）→ 选「关闭」后状态行消失。**到点暂停**另见下节 |
+| #38 定时播放（Windows 侧缺失） | 新增 `Playback/SleepTimer`（15/30/45/60 分钟，到点暂停）+ 设置页「播放」分组的下拉与「剩余 MM:SS」状态行 | 构建通过；本机点击验收：选中 15 分钟 → 轻提示与「剩余 14:58 后自动暂停」→ 倒计时递减（14:58 → 14:44 → 14:30）→ 选「关闭」后状态行消失。**到点分支**实测执行（15 分钟到点时下拉自动复位到「关闭」、状态行消失 —— 只有 `OnTick` 的到点分支会做这件事）；`Pause()` 与播放键是同一条 `MediaPlayer.Pause()`，本次会话已多次实测。两者组合的端到端观察（播着歌到点自动停）留待一次真实使用，不再为它空等 15 分钟 |
 | #45 未登录却显示「登录已失效」 | 截图发现：全新安装、从未登录，首页顶部挂着失效横幅，且「曾登录」标记被写脏。根因是 `SessionMonitor` 收到 301 就 `MarkExpired()`，**不管本地有没有凭证**，且一次就清持久化 cookie。按 Android `ExpiryConfirmation` 重写：连续 2 次 `account/get` 明确失效才清 cookie，301 只翻状态，无凭证时什么都不做 | 清空 `LocalState` 后重新注册运行：`boot.log` 只有 `session: LoggedOut`，横幅不再出现；`dotnet test` 444 条（新增会话 / 确认计数 9 条） |
 | #40 VIP 歌曲卡住 | 1.0.3 的 `SkipUnopenable` 修复仍在；本轮用「未登录 + VIP 歌」复现了同一条链路 | 见下节：`skip(no url) songId=186016 level=lossless`，随后自动播下一首，不再停在 0:00 |
 
@@ -324,6 +324,22 @@ Android 逐像素一致；Kanesumi.Xaml 提供 token 与基础控件，页面层
 
 `Shot.ps1` 单次调用里连点同一个按钮（间隔 500 ms）会被吞：实测连点 4 次模式键只前进 1 步
 （模式从 CYCLE 到 SINGLE），拆成"一次调用一击"则每次都成功。要连点就拆多次调用，别用多个 `-Click`。
+
+### #45 Windows 侧接线验证（真实响应）
+
+单元测试只能证明合并规则，证明不了「响应里的 `Set-Cookie` 真的走到了这段代码」。用同一个
+`NcmHttp` 打真实接口（带一个假 `MUSIC_U`，否则 `ShouldPersist` 按设计不落盘）观察：
+
+```
+CookieRotated #1 keys=4 stillHasMusicU=True
+new songs ok: 100; rotations after GET = 1; keys=3 → 4
+cookie: MUSIC_U=…; __csrf=…; os=pc; NMTID=00Ok1ut0…      ← 服务端下发的 NMTID 合并进来了
+```
+
+即：真实响应里的 `Set-Cookie` → `CookieJarStore.Merge` → `ShouldPersist` 放行 → 事件触发一次。
+**仍未验**的是账号级的 `MUSIC_U` 轮换（要真登录 + 隔天观察，见 #45 的原始报告）。
+另外确认了一件事：未登录时服务端也会下发 `NMTID` 这类设备 cookie，而 `ShouldPersist` 会拒绝落盘 ——
+这正是「未登录不能把设备 cookie 当成登录态」那条设计的现场证据。
 
 ## 当前状态速览
 
