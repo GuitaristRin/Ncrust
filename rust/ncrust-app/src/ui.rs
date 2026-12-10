@@ -70,7 +70,12 @@ struct Ids {
     nav: Option<WidgetId>,
     pages: [Option<WidgetId>; 5],
     // 首页
-    home_tabs: Option<WidgetId>,
+    home_login: Option<WidgetId>,
+    home_login_btn: Option<WidgetId>,
+    home_daily_section: Option<WidgetId>,
+    home_playlist_section: Option<WidgetId>,
+    home_new_section: Option<WidgetId>,
+    home_play_all: Option<WidgetId>,
     home_daily: Option<WidgetId>,
     home_new: Option<WidgetId>,
     home_cards: Option<WidgetId>,
@@ -154,7 +159,6 @@ pub struct NcrustApp {
     settings: Settings,
     page: Page,
     detail_return: Page,
-    home_tab: usize,
     panel: Panel,
     player_open: bool,
     login_open: bool,
@@ -286,7 +290,6 @@ impl NcrustApp {
             settings,
             page: Page::Home,
             detail_return: Page::Home,
-            home_tab: 0,
             panel: Panel::Lyrics,
             player_open: false,
             login_open: false,
@@ -1512,29 +1515,26 @@ impl NcrustApp {
             });
             tree.invalidate_realize(id);
         }
-        self.apply_home_tab(tree);
+        if let Some(id) = self.ids.home_daily_section {
+            tree.update_props(id, |p| p.visible = daily > 0);
+        }
+        if let Some(id) = self.ids.home_playlist_section {
+            tree.update_props(id, |p| p.visible = cards > 0);
+        }
+        if let Some(id) = self.ids.home_new_section {
+            tree.update_props(id, |p| p.visible = new > 0);
+        }
+        if let Some(id) = self.ids.home_login {
+            tree.update_props(id, |p| p.visible = !self.session.is_valid());
+        }
         let status = if let Some(error) = &self.home_error {
             format!("{}{}", self.s().error_prefix, error)
         } else if self.home_loading {
             self.s().loading.to_string()
-        } else if !self.session.is_valid() && self.home_tab == 2 {
-            self.s().daily_need_login.to_string()
         } else {
             String::new()
         };
         tree.set_status(self.ids.home_status, status);
-    }
-
-    fn apply_home_tab(&mut self, tree: &mut Tree) {
-        for (index, id) in [self.ids.home_cards, self.ids.home_new, self.ids.home_daily]
-            .into_iter()
-            .enumerate()
-        {
-            if let Some(id) = id {
-                let visible = index == self.home_tab;
-                tree.update_props(id, |p| p.visible = visible);
-            }
-        }
     }
 
     fn apply_search_tab(&mut self, tree: &mut Tree) {
@@ -2130,11 +2130,7 @@ impl TreeApp for NcrustApp {
             return;
         }
         if let Some(TabSelectionChanged(index)) = action.downcast_ref::<TabSelectionChanged>() {
-            if Some(from) == self.ids.home_tabs {
-                self.home_tab = (*index).min(2);
-                self.apply_home_tab(tree);
-                self.refresh_home(tree);
-            } else if Some(from) == self.ids.player_tabs {
+            if Some(from) == self.ids.player_tabs {
                 self.show_panel(
                     tree,
                     if *index == 0 {
@@ -2463,46 +2459,113 @@ impl TreeApp for NcrustApp {
 
 impl NcrustApp {
     fn build_home(&mut self, tree: &mut Tree, parent: WidgetId) {
-        tree.insert(
+        // 参照 Windows HomePage：一个页级 ScrollView + 纵向分区（登录提示 / 每日推荐 /
+        // 推荐歌单 / 新歌速递），每区标题 20，卡片与行列表随内容自然撑高（列表在无限高
+        // 约束下量出全高、不内滚），由页滚动统一滚动。
+        let scroll = tree.insert_with(
             parent,
+            MetroScrollView::new(Size::ZERO, Size::ZERO),
+            grow_stretch(),
+        );
+        let bg = tree.insert(
+            scroll,
+            Border::new()
+                .background(ThemeColor::Background)
+                .padding(Insets::new(24.0, 16.0, 24.0, 24.0)),
+        );
+        let col = tree.insert(bg, Stack::column().with_spacing(16.0));
+        tree.insert(
+            col,
             Label::new("发现").style(tree.theme().typography.subheader),
         );
+
+        // 未登录提示（Windows LoginPrompt）：文案 + 登录按钮，登录成功后整块隐藏。
+        let login = tree.insert(
+            col,
+            Border::new()
+                .background(ThemeColor::Surface)
+                .padding(Insets::all(20.0)),
+        );
+        self.ids.home_login = Some(login);
+        let login_row = tree.insert(login, Stack::row().with_spacing(16.0));
+        let login_text = tree.insert(login_row, Stack::column().with_spacing(4.0));
+        tree.insert(
+            login_text,
+            Label::new("登录网易云音乐").style(tree.theme().typography.title),
+        );
+        tree.insert(
+            login_text,
+            Label::new("登录后可以看到每日推荐，并同步你喜欢的音乐与收藏。")
+                .style(tree.theme().typography.caption)
+                .color(ThemeColor::OnSurfaceVariant)
+                .wrap(Some(2)),
+        );
+        let spacer = tree.insert_with(
+            login_row,
+            Border::new(),
+            LayoutProps::default().with_grow(1.0),
+        );
+        let _ = spacer;
+        let login_btn = tree.insert(login_row, MetroButton::accent(self.s().login));
+        self.ids.home_login_btn = Some(login_btn);
+
         let status = tree.insert(
-            parent,
+            col,
             Label::new("")
                 .color(ThemeColor::OnSurfaceVariant)
                 .style(tree.theme().typography.body_small),
         );
         self.ids.home_status = Some(status);
 
-        let tabs = MetroTabRow::new(vec![
-            MetroTab::new("推荐歌单"),
-            MetroTab::new("新歌速递"),
-            MetroTab::new("每日推荐"),
-        ]);
-        let tabs_id = tree.insert_with(parent, tabs, LayoutProps::default().with_width(480.0));
-        self.ids.home_tabs = Some(tabs_id);
-
-        let cards = playlist_grid(self.home_playlist_data.clone(), self.covers.clone());
-        let cards_id = tree.insert_with(parent, cards, grow_stretch());
-        self.ids.home_cards = Some(cards_id);
-
-        let new_list = song_view(
-            self.home_new_data.clone(),
-            self.covers.clone(),
-            self.now_id.clone(),
+        // 每日推荐
+        let daily_section = tree.insert(col, Stack::column().with_spacing(8.0));
+        self.ids.home_daily_section = Some(daily_section);
+        let daily_head = tree.insert(daily_section, Stack::row().with_spacing(8.0));
+        tree.insert(
+            daily_head,
+            Label::new(self.s().daily_title).style(tree.theme().typography.title),
         );
-        let new_id = tree.insert_with(parent, new_list, grow_stretch());
-        self.ids.home_new = Some(new_id);
-
+        let gap = tree.insert_with(
+            daily_head,
+            Border::new(),
+            LayoutProps::default().with_grow(1.0),
+        );
+        let _ = gap;
+        let play_all = tree.insert(daily_head, MetroButton::new(self.s().play_all));
+        self.ids.home_play_all = Some(play_all);
         let daily = song_view(
             self.home_daily_data.clone(),
             self.covers.clone(),
             self.now_id.clone(),
         );
-        let daily_id = tree.insert_with(parent, daily, grow_stretch());
-        tree.update_props(daily_id, |p| p.visible = false);
+        let daily_id = tree.insert(daily_section, daily);
         self.ids.home_daily = Some(daily_id);
+
+        // 推荐歌单
+        let playlist_section = tree.insert(col, Stack::column().with_spacing(8.0));
+        self.ids.home_playlist_section = Some(playlist_section);
+        tree.insert(
+            playlist_section,
+            Label::new(self.s().recommend_playlists).style(tree.theme().typography.title),
+        );
+        let cards = playlist_grid(self.home_playlist_data.clone(), self.covers.clone());
+        let cards_id = tree.insert(playlist_section, cards);
+        self.ids.home_cards = Some(cards_id);
+
+        // 新歌速递
+        let new_section = tree.insert(col, Stack::column().with_spacing(8.0));
+        self.ids.home_new_section = Some(new_section);
+        tree.insert(
+            new_section,
+            Label::new(self.s().new_songs).style(tree.theme().typography.title),
+        );
+        let new_list = song_view(
+            self.home_new_data.clone(),
+            self.covers.clone(),
+            self.now_id.clone(),
+        );
+        let new_id = tree.insert(new_section, new_list);
+        self.ids.home_new = Some(new_id);
     }
 
     fn build_search(&mut self, tree: &mut Tree, parent: WidgetId) {
