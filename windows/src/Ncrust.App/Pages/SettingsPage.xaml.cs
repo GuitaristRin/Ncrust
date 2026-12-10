@@ -8,6 +8,7 @@ using Ncrust.Core.Audio;
 using Ncrust.Login;
 using Ncrust.Playback;
 using Ncrust.Shell;
+using Microsoft.UI.Xaml.Controls;
 using Windows.ApplicationModel;
 using Windows.Storage;
 using Windows.System;
@@ -169,9 +170,13 @@ namespace Ncrust.Pages
 
         // ── 睡眠定时器（issue #38 的「定时播放」）────────────────────────────
 
-        /// <summary>第 0 项是「关闭」，其后与 <see cref="SleepTimer.MinuteOptions"/> 一一对应。</summary>
+        /// <summary>「自定义…」的下标（第 0 项是「关闭」，其后是预设分钟数）。</summary>
+        private int SleepCustomIndex => SleepTimer.MinuteOptions.Count() + 1;
+
+        /// <summary>第 0 项「关闭」、其后预设分钟数、末尾「自定义…」。</summary>
         private void FillSleepTimerOptions()
         {
+            _loading = true;
             SleepTimerBox.Items.Clear();
             SleepTimerBox.Items.Add("关闭");
             foreach (var minutes in SleepTimer.MinuteOptions)
@@ -179,13 +184,27 @@ namespace Ncrust.Pages
                 SleepTimerBox.Items.Add(minutes + " 分钟");
             }
 
-            SleepTimerBox.SelectedIndex = SleepTimer.IsActive
-                ? Array.IndexOf(SleepTimer.MinuteOptions, SleepTimer.Minutes) + 1
-                : 0;
-            if (SleepTimerBox.SelectedIndex < 0)
+            SleepTimerBox.Items.Add("自定义…");
+            SyncSleepTimerSelection();
+            _loading = false;
+        }
+
+        /// <summary>把下拉对齐到定时器当前状态（自定义时长落在「自定义…」上）。</summary>
+        private void SyncSleepTimerSelection()
+        {
+            var wasLoading = _loading;
+            _loading = true;
+            if (!SleepTimer.IsActive)
             {
                 SleepTimerBox.SelectedIndex = 0;
             }
+            else
+            {
+                var preset = Array.IndexOf(SleepTimer.MinuteOptions, SleepTimer.Minutes);
+                SleepTimerBox.SelectedIndex = preset >= 0 ? preset + 1 : SleepCustomIndex;
+            }
+
+            _loading = wasLoading;
         }
 
         private void SleepTimerChanged(object sender, SelectionChangedEventArgs e)
@@ -203,9 +222,60 @@ namespace Ncrust.Pages
                 return;
             }
 
-            var minutes = SleepTimer.MinuteOptions[index - 1];
+            if (index == SleepCustomIndex)
+            {
+                _ = PickCustomSleepMinutesAsync();
+                return;
+            }
+
+            StartSleepTimer(SleepTimer.MinuteOptions[index - 1]);
+        }
+
+        /// <summary>
+        /// 「自定义…」：用 NumberBox 收一个 1–600 的分钟数。
+        ///
+        /// 为什么要有它：预设只有 15/30/45/60，睡前想听 20 分钟的播客、或者只想验一下到点行为，
+        /// 都得等满 15 分钟。自定义时长同时也是这一条的验收手段（设 1 分钟即可）。
+        /// </summary>
+        private async System.Threading.Tasks.Task PickCustomSleepMinutesAsync()
+        {
+            var box = new NumberBox
+            {
+                Minimum = 1,
+                Maximum = 600,
+                SmallChange = 5,
+                LargeChange = 30,
+                SpinButtonPlacementMode = NumberBoxSpinButtonPlacementMode.Compact,
+                Value = SleepTimer.IsActive ? SleepTimer.Minutes : 20,
+                Header = "分钟"
+            };
+
+            var dialog = new ContentDialog
+            {
+                Title = "睡眠定时器",
+                Content = box,
+                PrimaryButtonText = "开始",
+                CloseButtonText = "取消",
+                DefaultButton = ContentDialogButton.Primary
+            };
+
+            var result = await dialog.ShowAsync();
+            if (result != ContentDialogResult.Primary)
+            {
+                // 取消：下拉必须回到实际状态，不能停在一个没生效的选项上。
+                SyncSleepTimerSelection();
+                return;
+            }
+
+            var minutes = (int)Math.Round(double.IsNaN(box.Value) ? 20 : box.Value);
+            StartSleepTimer(Math.Max(1, Math.Min(600, minutes)));
+        }
+
+        private void StartSleepTimer(int minutes)
+        {
             SleepTimer.Start(minutes);
             AppShell.Notice("睡眠定时器：" + minutes + " 分钟后暂停");
+            SyncSleepTimerSelection();
             UpdateSleepTimerStatus();
         }
 
@@ -214,13 +284,7 @@ namespace Ncrust.Pages
             if (!SleepTimer.IsActive)
             {
                 SleepTimerStatus.Visibility = Visibility.Collapsed;
-                if (SleepTimerBox.SelectedIndex != 0)
-                {
-                    _loading = true;
-                    SleepTimerBox.SelectedIndex = 0;
-                    _loading = false;
-                }
-
+                SyncSleepTimerSelection();
                 return;
             }
 
