@@ -644,6 +644,21 @@ Kanesumi.Xaml 的 M1 控件（见 `KANESUMI_XAML.md`）。
   `CompositionPropertySet` 当参数，改参数即可。
 - **启动恢复期间不能落盘会话**：恢复播放模式会调 `SetMode`，那时 `RestoreAsync` 还没读文件、队列是空的，
   存下去就把上次的队列覆盖成空。引擎在 `ShowRestored` / `PlayCurrent` 之前忽略 `SaveState`。
+- **登录态失效只翻状态，不删凭据**（#45 第二轮，`SessionMonitor.MarkExpired`）：网易回 301 既可能是真失效，
+  也可能是轮换 / 风控的瞬时拒绝，客户端删掉 cookie 就再没有恢复余地，用户被迫重新登录。
+  保留凭据时真失效的可见结果不变（横幅不会自己消失），瞬时抖动还能被复核复原成 `Valid`。
+  只有 `NoteSignedOut`（用户主动退出）才清。Android 侧同策略（`SessionMonitor.markConfirmedExpired`）。
+- **凭据落盘不能「先删后写」**：`PasswordVault` 单个密码有长度上限（完整网易 cookie 可能超限），
+  旧实现 `Clear → Add` 在 `Add` 失败时把仍然有效的登录态一起删了，下次启动就是「直接回到未登录」。
+  现在先留住旧值、失败回滚，存不下时退回 `LocalFolder/session-cookie.txt`（明文，仍在包容器内）。
+  同理 `NcmHttp.Cookie` 必须带锁：轮换是「读 → 合并 → 写回」的复合操作，并发交错会让作废的
+  `MUSIC_U` 盖回新值，下一次请求直接 301。
+- **「已登录」不等于「cookie 串非空」**：未登录时服务端也下发 `NMTID` / `_ntes_nuid` 这类设备 cookie，
+  判据必须是 `CookieJarStore.HasLoginCredential`（非空 `MUSIC_U`）。
+- **媒体键的推进不能只挂在界面上**：`PlayerViewModel.onCleared()` 会清空 `PlaybackService` 的所有回调
+  （Activity 后台被回收时就会发生），而前台服务的播放还在继续；`PlaybackService.navigate` 在回调为 null 时
+  走 `backgroundNavigate`，用落盘会话自己推进（#36）。改这一层请保留 `PlaybackQueueLogic.stepNext/stepPrevious`
+  作为唯一模式判定，界面与后台共用。
 - **Write 工具仍会把 `\uXXXX` 转成私用区字符**：C# 里写图标码点后用脚本扫一遍 U+E000–U+F8FF
   （或改用 `Glyphs` 里 `(char)0xE768` 的写法）。
 - **应用能力声明**：`internetClient`、`backgroundMediaPlayback`；M3 做 `QrPair` 时再加

@@ -355,6 +355,48 @@ cookie: MUSIC_U=…; __csrf=…; os=pc; NMTID=00Ok1ut0…      ← 服务端下�
 **新歌速递的返回会随 limit 变化**，换 limit 做对照会得出错误的「缓存没刷新」结论。以后比对首页数据，
 limit 必须与界面一致。
 
+## 调查与修复（2026-12-10，第二轮：#36 后台媒体键 / #45 登录掉线）
+
+### #36 三星后台「下一首」没反应 —— 找到一条能自证的缺陷
+
+报告的分支很具体：「后台约 5 秒后系统控件的下一首都没反应，上一曲和暂停正常，
+点过没反应再进 app 就直接切换了」。代码里能对上的是**回调被界面带走**这一支：
+
+- `PlayerViewModel.onCleared()` 会把 `PlaybackService` 的 `onPlaybackNext` /
+  `onPlaybackPrevious` / `onPlaybackEnded` 全部置空；Activity 在后台被系统回收时
+  ViewModel 随之清除，而播放仍在前台服务里继续；
+- 旧实现 `onPlaybackNext?.invoke()` 在这时静默吞掉按键，而**暂停照常工作**——
+  它走 `MediaSessionCompat.Callback.onPause → player.pause()`，根本不经过回调。
+  「下一首没用、暂停有用」这个不对称正是这一支的指纹；
+- 还有一支同样成立：Window stopped 时 Compose 不出帧，凡是靠 `LaunchedEffect` 消费
+  状态变化的推进都会停摆（`c9274f4` 已修自然结束与媒体键那部分）。
+
+改动（`fix: 后台媒体键不再依赖界面存活的队列推进`）：模式判定抽成
+`PlaybackQueueLogic.stepNext/stepPrevious` 纯函数，界面与 `PlaybackService.backgroundNavigate`
+共用；回调不在时用整块落盘的会话自己取链起播。媒体命令与兜底路径各补一行日志，
+下次真机反馈可直接定性。**仍未做**：三星机上的真机复测（需要设备）。
+
+### #45 登录掉线 —— 第二轮：不再自毁凭据
+
+上一轮解决了「不处理 `Set-Cookie` 轮换」。这一轮查下来，剩下的掉登录里有三条是**客户端自己**
+造成的：
+
+| 缺陷 | 平台 | 处理 |
+|---|---|---|
+| `Cookie` 无锁，「读→合并→写回」并发交错，旧值盖回新值 → 下一次请求带作废 `MUSIC_U` → 301 | Win | 加锁 + 用 `SameLoginSession` 丢弃跨会话轮换（`3fc51c5`） |
+| `PasswordVault` 先 `Clear` 再 `Add`；超长 `Add` 失败 → 凭据被删 | Win | 可回滚写入 + 存不下时写 `LocalFolder` 文件（`cb11dac`） |
+| `account/get` 连续两次确认失效就清 cookie | 双 | 只翻状态挂横幅，只有主动退出才清（`a5975ee` / `072ca2b`） |
+| 「已登录」判据是「cookie 串非空」，设备 cookie 也算 | 双 | 要求非空 `MUSIC_U`（同上两个 commit） |
+
+核对过的事实（本轮只读审计）：两端都持久化**整串** cookie（`__csrf` / `NMTID` / `MUSIC_A` /
+`_ntes_nuid` 全存全回传），`__csrf` 随同一套合并更新，`Domain=.music.163.com` 两侧都接受；
+不存在「只存 MUSIC_U」。**仍是推测**的是：网易对多端同一账号的 `MUSIC_U` 轮换是否会让
+两个客户端各自维护的链条互相作废（开发者本人 Windows + Android 同账号），
+这一条没法在客户端证明，只能观察。
+
+验证：Core 444 用例通过、Android 288 用例通过；Windows 重装注册后 `boot.log` 仍打
+`session: Valid cookie=yes`，侧栏昵称与每日推荐正常（凭据读回没有回归）。
+
 ## 当前状态速览
 
 - **阶段 1（Ncrust.Core）全部完成**，Core 测试 444 个通过（含均衡器、INFINITY 续播、会话失效确认）；
