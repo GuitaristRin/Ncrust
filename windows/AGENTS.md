@@ -47,8 +47,8 @@ Android 专属的章节不适用于这里。
 | 动画 | `Windows.UI.Composition`，单一 progress 标量驱动 | 对应 Android 的「单一 progress + `graphicsLayer`」，在合成线程执行 |
 | 平台控件优先 | **能用 WinUI / 平台原生控件的就用原生**（NavigationView、Pivot、Slider、ContentDialog…），只做资源键级的 Kanesumi 覆盖；不再自绘替代品 | 负责人实测自绘 Tab 行体验差（2026-09-26）。原生控件自带键盘、UIA、触屏手势与系统一致的交互 |
 | 强调色 | **跟随 Windows 系统强调色**（设置 → 个性化 → 颜色，Windows 10 / 11 都有）；读不到时回落内置云杉 `#1DB954`。平台控件直接用 SystemAccentColor，Kanesumi 的 `KPrimaryBrush` 由 `KanesumiAccent.FollowSystem` 同步并实时跟随；`KOnPrimaryBrush` 按亮度选黑 / 白 | 负责人要求。应用图标的绿色是品牌色，不随强调色变 |
-| 外壳导航 | **标准汉堡菜单**：WinUI 2 `NavigationView`（自适应展开 / 紧凑 / 最小），不用自绘 ListView 侧栏或窄窗底部导航 | 负责人要求标准汉堡菜单；参考 Groove Music。平台控件自带自适应、返回按钮、键盘与 UIA |
-| WinUI 2 样式版本 | `XamlControlsResources ControlsResourcesVersion="Version1"` | WinUI 2.6 起才有这个开关：Version1 加载 **Windows 10 那套样式**（`*_v1.xaml`，Win11 前，控件 / 浮层圆角 2 / 4px），Version2 是 Windows 11 那套（4 / 8px + 新画刷）。**「直角」不是这个开关给的** —— Win10 样式本身也有 2px 圆角，全应用的直角来自 Kanesumi 的 `ControlCornerRadius` / `OverlayCornerRadius = 0` 覆盖（见 `Kanesumi-xaml/Themes/Overrides.xaml`）。 |
+| 外壳导航 | **标准汉堡菜单**：WinUI 2 `NavigationView`（自适应展开 / 紧凑 / 最小），面板用亚克力（`AcrylicBrush` + `HostBackdrop`，带与纯色一致的不透明回退色），不用自绘 ListView 侧栏或窄窗底部导航 | 负责人要求标准汉堡菜单；参考 Groove Music。平台控件自带自适应、返回按钮、键盘与 UIA |
+| WinUI 2 样式版本 | `XamlControlsResources ControlsResourcesVersion="Version1"` | WinUI 2.6 起才有这个开关：Version1 加载 **Windows 10 那套样式**（`*_v1.xaml`，Win11 前，控件 / 浮层圆角 2 / 4px），Version2 是 Windows 11 那套（4 / 8px + 新画刷）。**「直角」不是这个开关给的** —— Win10 样式本身也有 2px 圆角，全应用的直角来自 Kanesumi 的 `ControlCornerRadius` / `OverlayCornerRadius = 0` 覆盖（见 `Kanesumi-xaml/Themes/Overrides.xaml`）；这两个键**必须同时写进 ThemeDictionaries**，否则主题作用域里的控件（ContentDialog 这类）会拿到平台的四像素值。 |
 | 按钮 | **微软原生样式**：主操作 `AccentButtonStyle`，次要操作平台默认 `Button`，图标按钮 `AppBarButton`（`LabelPosition=Collapsed`，同 Groove 播放栏），播放卡片的播放键是强调色按钮。Kanesumi 的 `Metro*ButtonStyle` 不再使用 | 负责人（2026-09-27）：按钮不用 Ncrust Android 的设计，用微软的 |
 | 磁贴间距 | 桌面横向 20 / 纵向 28、磁贴 176（`MetroGridTileStyle`），**有意偏离** tokens 的 `gridSpacing = 2` | 2 的拼贴缝在手机上是 Kanesumi 的拼贴感，桌面一整面墙显得太紧张（负责人反馈，2026-09-27） |
 | 图标 | 界面图标用 **Segoe MDL2 Assets**（显式指定 `FontFamily`）；应用图标是整块绿底唱片纹 | Groove 同源的原生图标字体；不打包 Material Icons（原 KANESUMI_XAML 的设想已撤回） |
@@ -564,7 +564,13 @@ Kanesumi.Xaml 的 M1 控件（见 `KANESUMI_XAML.md`）。
 - **`{ThemeResource}` 引用不存在的键不会报错**，只会静默失效。WinUI 3 的资源键在 WinUI 2
   里不存在。新增资源引用后跑 `ResourceAudit.ps1`。
 - **`ControlCornerRadius` / `OverlayCornerRadius` 是框架内建的默认值**，SDK 和 WinUI 2 的资源文件里
-  都查不到定义，只能在应用资源层覆盖。
+  都查不到定义，只能在应用资源层覆盖。**覆盖必须写进 ThemeDictionaries**（Default / Light / Dark /
+  HighContrast 各一份），只写顶层不够：`{ThemeResource}` 在主题作用域里先查主题字典，平台的主题值会
+  盖过顶层的 0。症状很具体：控件都方了，唯独 `ContentDialog` 还是四像素圆角（它的模板是
+  `Contract7Present: CornerRadius = {ThemeResource OverlayCornerRadius}`，实测 2026-12-10）。
+- **面板的亚克力是资源键，不是模板**：`NavigationView` 的 `*PaneBackground` 换成 `AcrylicBrush`
+  （`BackgroundSource="HostBackdrop"`，务必给 `FallbackColor`，省电 / 远程桌面下 acrylic 会被关掉）。
+  早先 Kanesumi 有意改成了纯色，2026-12-10 按负责人要求恢复亚克力。
 - **不要依赖半透明的系统文字色**：窗口背景可能被材质混合成 `#808080`，这时平台文字色的
   对比度只有 1.00。页面背景要显式设置，文字色用不透明的 token。
 - **.NET Native 对反射敏感**：绑定只用 `x:Bind`；JSON **读取**用 `Ncrust.Core.Json.JsonValue`（自研只读 DOM，零反射），**写入**用 `Net.JsonText`。不引入 System.Text.Json / Newtonsoft。

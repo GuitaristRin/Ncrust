@@ -152,7 +152,7 @@ XAML：可点击控件的模板里放一个铺满的 `Rectangle x:Name="PressTin
 
 | sec-a | Kanesumi.Xaml | 基底 | 关键数值 / 行为 | 阶段 |
 |---|---|---|---|---|
-| `MetroSidebar` | **WinUI 2 `NavigationView`** + `Themes/Controls/Navigation.xaml` 资源覆盖 | 样式（只覆盖资源键，不重写模板） | 标准汉堡菜单，自适应展开 / 紧凑 / 最小；面板宽 240（sec-a 默认值）。覆盖：展开面板与页面同为 background、浮出面板用 surface（都不透明，不用亚克力）；内容区无边框、无圆角、透明；悬停 / 按下用 pressTint（悬停 0.5 倍）替代 Reveal；选中无底色，只有 primary 竖条；文字不透明。**修订**：原计划自绘 ListView 侧栏并「不用 NavigationView」，理由是 arc-deck 里的圆角中灰内容区 —— 那是 WinUI 2 **Version2** 样式；改用 `ControlsResourcesVersion="Version1"` + 资源覆盖即可解决，而负责人要求的是标准汉堡菜单。旧的 `MetroSidebarStyle`（ListView）已随 Lists.xaml 删除 | M1 ✅ |
+| `MetroSidebar` | **WinUI 2 `NavigationView`** + `Themes/Controls/Navigation.xaml` 资源覆盖 | 样式（只覆盖资源键，不重写模板） | 标准汉堡菜单，自适应展开 / 紧凑 / 最小；面板宽 240（sec-a 默认值）。覆盖：展开面板与浮出面板都用亚克力（\AcrylicBrush\ + \HostBackdrop\，色相取 background / surface 并带不透明回退色）；内容区无边框、无圆角、透明；悬停 / 按下用 pressTint（悬停 0.5 倍）替代 Reveal；选中无底色，只有 primary 竖条；文字不透明。**修订**：原计划自绘 ListView 侧栏并「不用 NavigationView」，理由是 arc-deck 里的圆角中灰内容区 —— 那是 WinUI 2 **Version2** 样式；改用 `ControlsResourcesVersion="Version1"` + 资源覆盖即可解决，而负责人要求的是标准汉堡菜单。旧的 `MetroSidebarStyle`（ListView）已随 Lists.xaml 删除 | M1 ✅ |
 | `MetroBottomNav` | **不移植** | — | 窄窗口由 NavigationView 最小模式（汉堡按钮 + 浮出面板）覆盖，不另做底部导航 | — |
 | `MetroDetailScaffold` | `MetroDetailScaffold` | 自定义 | 三态（加载 / 错误 / 内容）交叉淡化；内容入场：淡入 + 上移 12，220ms `metroDefault`；`HasCachedContent = true` 时跳过加载态（对应 Ncrust 的 ContentCache 模式） | M1 |
 | `MetroTopScrim` | `MetroDetailScaffold` 的模板部件 | — | 高 120，黑色 alpha 0.55 → 0 渐变；悬浮返回按钮 48，默认无按压反馈 | M1 |

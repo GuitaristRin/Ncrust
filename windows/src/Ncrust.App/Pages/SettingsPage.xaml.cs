@@ -256,7 +256,11 @@ namespace Ncrust.Pages
                 Content = box,
                 PrimaryButtonText = "开始",
                 CloseButtonText = "取消",
-                DefaultButton = ContentDialogButton.Primary
+                DefaultButton = ContentDialogButton.Primary,
+
+                // 兜底：Kanesumi 把 OverlayCornerRadius 归零（含各主题字典），这里再显式钉一次，
+                // 免得哪天主题作用域又抢回去 —— Kanesumi 的直角不该靠"资源正好命中"来保证。
+                CornerRadius = new CornerRadius(0)
             };
 
             var result = await dialog.ShowAsync();
