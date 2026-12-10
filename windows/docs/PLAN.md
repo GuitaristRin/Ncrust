@@ -376,6 +376,16 @@ limit 必须与界面一致。
 共用；回调不在时用整块落盘的会话自己取链起播。媒体命令与兜底路径各补一行日志，
 下次真机反馈可直接定性。**仍未做**：三星机上的真机复测（需要设备）。
 
+后续补的两处（同一条线，别再留半截）：
+
+- **自然结束也走兜底**（`fix: 自然结束在无界面时也走兜底`）：`onPlaybackEnded` 原来还是
+  `?.invoke()`，界面被回收后播到队尾就停住。现在走 `backgroundNavigate(natural = true)`，
+  并给 `planWithoutUi` 加了 `natural` 参数 —— 否则单曲循环在后台会被按「手动下一首」推进，
+  变成顺序播放。
+- **静态核对**：`grep` 确认 `onPlaybackNext/Previous/Ended` 只在 `PlayerViewModel.onCleared()`
+  一处被置空；`MainActivity` 没有 `onDestroy` 停服务；三个媒体入口（通知 PendingIntent、
+  `MediaSessionCompat`、media3 命令）现在全部经过 `navigateNext/Previous`。
+
 ### #45 登录掉线 —— 第二轮：不再自毁凭据
 
 上一轮解决了「不处理 `Set-Cookie` 轮换」。这一轮查下来，剩下的掉登录里有三条是**客户端自己**
