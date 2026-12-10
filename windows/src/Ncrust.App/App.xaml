@@ -9,8 +9,10 @@
       资源装配。顺序不能反：Kanesumi 必须排在 XamlControlsResources 之后，
       否则它的圆角归零等覆盖盖不住 WinUI 2 的默认值。
 
-      ControlsResourcesVersion="Version1"：用 WinUI 2 的 Windows 10 / Groove 一代样式
-      （直角、标准汉堡菜单 NavigationView），不用 Version2 的 Windows 11 圆角样式。
+      ControlsResourcesVersion="Version1"：用 WinUI 2 的 Windows 10 样式集（`*_v1.xaml`，
+      Win11 之前的观感），不用 Version2 的 Windows 11 样式（4px 控件圆角 + 新画刷）。
+      注意：Version1 **本身也有 2px 控件圆角**，不是「直角」；全应用的直角来自 Kanesumi
+      覆盖的 ControlCornerRadius / OverlayCornerRadius = 0（见 Kanesumi-xaml/Themes/Overrides.xaml）。
     -->
     <Application.Resources>
         <ResourceDictionary>
