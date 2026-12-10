@@ -412,6 +412,11 @@ limit 必须与界面一致。
 - **Windows 播放观测点**：`PlaybackStateChanged` / `BufferingStarted` / `BufferingEnded` 各记一行到
   `boot.log`（带 songId 与位置秒数）。本机实测点「全部播放」后出现
   `playback state=Playing songId=3348909132 pos=0.0`，正常播放期间没有 buffering 行。
+- **媒体键在 Windows 侧本机实测有效**：`PlaybackEngine` 只开了 `CommandManager.IsEnabled`，下一首/上一首
+  由 `MediaPlaybackList` 的滑动窗口天然承接。用 `keybd_event(VK_MEDIA_NEXT)` 触发后 `boot.log` 出现
+  `playback state=Paused songId=3348909132 pos=226.1` → `Opening songId=22497479` →
+  `Playing songId=22497479`，说明 **#36 的后台媒体键缺陷是 Android 侧独有的结构问题**
+  （队列与媒体会话分属两层、回调绑在界面上），Windows 不做对应改动。
 - **身份矩阵**：见 `spec/api/login.md` 新增一节 —— 各通道的身份是**按需不同**、不可统一（统一会
   403 / 静默降权 / 上报不入账），正确约束是「同一通道内四个字段自洽」。
 
