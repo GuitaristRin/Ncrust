@@ -209,9 +209,29 @@ namespace Ncrust.Playback
                 App.Trace($"media failed songId={_currentSongId} error={args.Error} message={args.ErrorMessage}");
                 PlaybackError?.Invoke(_currentSongId);
             });
-            _player.PlaybackSession.PlaybackStateChanged += (sender, args) => OnUi(OnPlaybackStateChanged);
-            _player.PlaybackSession.BufferingStarted += (sender, args) => OnUi(() => BufferingChanged?.Invoke(true));
-            _player.PlaybackSession.BufferingEnded += (sender, args) => OnUi(() => BufferingChanged?.Invoke(false));
+            _player.PlaybackSession.PlaybackStateChanged += (sender, args) => OnUi(() =>
+            {
+                // #34 的 Windows 侧观测点：蓝牙输出 / 设备切换出问题时，先看这里有没有
+                // 反复的 BUFFERING，以及它发生在哪首歌的哪个位置（`boot.log`）。
+                App.Trace(
+                    $"playback state={_player.PlaybackSession.PlaybackState} " +
+                    $"songId={_currentSongId} pos={_player.PlaybackSession.Position.TotalSeconds:F1}");
+                OnPlaybackStateChanged();
+            });
+            _player.PlaybackSession.BufferingStarted += (sender, args) => OnUi(() =>
+            {
+                App.Trace(
+                    $"buffering start songId={_currentSongId} " +
+                    $"pos={_player.PlaybackSession.Position.TotalSeconds:F1}");
+                BufferingChanged?.Invoke(true);
+            });
+            _player.PlaybackSession.BufferingEnded += (sender, args) => OnUi(() =>
+            {
+                App.Trace(
+                    $"buffering end songId={_currentSongId} " +
+                    $"pos={_player.PlaybackSession.Position.TotalSeconds:F1}");
+                BufferingChanged?.Invoke(false);
+            });
             _player.Source = _list;
             _ticker.Tick += OnTick;
             _ticker.Start();
