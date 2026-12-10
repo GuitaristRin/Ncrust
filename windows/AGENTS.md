@@ -4,10 +4,11 @@
 仓库级约定（提交规范、「一个逻辑单元一个 commit」等）见根目录 `AGENTS.md`；根文件里
 Android 专属的章节不适用于这里。
 
-**状态**（2026-10-25）：**M1 进行中，已可日常点播。** 包版本 1.0.3.0。
+**状态**（2026-12-10）：**M1 进行中，已可日常点播。** 包版本 1.0.4.0。
 
 - `Ncrust.Core`：协议、加密、全部端点（含相似歌曲）、队列状态机、INFINITY 续播取数（`InfinityFeeder`）、
-  音质阶梯、缓存与持久化、云收藏库、10 段均衡器（DSP + 预设），Core 测试 230 个通过。
+  音质阶梯、缓存与持久化、云收藏库、10 段均衡器（DSP + 预设）、会话失效确认（`ExpiryConfirmation`），
+  Core 测试 444 个通过。
 - `Ncrust.App`：标准汉堡菜单外壳（`NavigationView`）+ 自定义标题栏、独立登录层（WebView2 + 二维码）、
   `PlaybackEngine`（滑动窗口 / MediaBinder / 降级 / 上报 / 均衡器 / INFINITY 与私人 FM 续播）、
   Groove 式传输栏与 Composition 播放器层（卡片右栏：歌词 / 播放队列）、首页（含私人 FM 卡）、搜索页、
@@ -57,6 +58,27 @@ Android 专属的章节不适用于这里。
 
 环境：VS 2022 Build Tools（已验证 MSBuild 17.14）+ UWP 工作负载（Windows SDK 10.0.22621）、
 .NET 9 SDK。
+
+**装工具链**（管理员权限；这台机器 2026-12-10 就是按这条装的，退出码 0）：
+
+```powershell
+# 1) 开发者模式（侧载未签名 / 自签名 MSIX 必需，同一支提权脚本里写最省事）
+$k = 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\AppModelUnlock'
+New-ItemProperty -Path $k -Name AllowDevelopmentWithoutDevLicense -Value 1 -PropertyType DWord -Force
+New-ItemProperty -Path $k -Name AllowAllTrustedApps          -Value 1 -PropertyType DWord -Force
+
+# 2) Build Tools + UWP 工作负载 + Windows 11 SDK
+vs_BuildTools.exe --quiet --wait --norestart `
+    --add Microsoft.VisualStudio.Workload.UniversalBuildTools `
+    --add Microsoft.VisualStudio.Component.Windows11SDK.22621
+```
+
+两个坑：**不要加 `--log`**（这一版安装器不认，直接 87，错误只在
+`%TEMP%\dd_installer_*.log` 的「Command line errors」里）；`--installPath` 里带空格时别让 PowerShell
+把它拼成裸参数，同样会 87。装完 MSBuild 在
+`C:\Program Files (x86)\Microsoft Visual Studio\2022\BuildTools\MSBuild\Current\Bin\`，
+而 `Microsoft.Windows.UI.Xaml.CSharp.targets` 在**同目录下的** `MSBuild\Microsoft\WindowsXaml\v17.0\`
+（`$(MSBuildExtensionsPath)` 会自己指过去，项目文件不用改）。
 
 UWP 项目**只能用 MSBuild**（不支持 `dotnet build`），并且**用 Release 配置**：
 Debug 版的 .NET Native 依赖一个默认不预装的调试运行时。解决方案里也只有 `Release|x64` 一种配置。
@@ -398,7 +420,7 @@ activatable class id 激活音效，类要在 winmd 里可见。构建会自动�
 |---|---|---|
 | 账户 | 头像、昵称、UID；登出（确认）/ 登录 | `AppServices.SignOut` → `SessionChanged` |
 | 音质 | 不计费网络 / 按流量计费的网络，各 7 档 | `wifi_quality` / `mobile_quality`（同 Android） |
-| 播放 | 无缝播放、歌词翻译 | `gapless_playback` / `lyrics_translation` |
+| 播放 | 无缝播放、歌词翻译、非会员遇到 VIP 歌曲、睡眠定时器 | `gapless_playback` / `lyrics_translation` / `vip_trial_playback`；睡眠定时器只在进程内计时，不落盘（同 Android） |
 | 音效 | 均衡器入口，显示当前预设名（手动调过显示「自定义」） | → `EqualizerPage` |
 | 外观 | 跟随系统 / 深色 / 浅色；强调色色块 + 打开 `ms-settings:colors` | `theme_mode`（`SYSTEM` / `DARK` / `LIGHT`，同 Android） |
 | 存储与缓存 | 占用大小；清除（确认）：`LocalCache`、`TempState`、`AC\INetCache` 与歌词缓存 | 不动登录态与队列 |

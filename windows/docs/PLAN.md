@@ -254,11 +254,42 @@ Android 逐像素一致；Kanesumi.Xaml 提供 token 与基础控件，页面层
 **未验**：真实非会员账号的 VIP 试听链路（本机账号是黑胶），以及「设置 → 非会员遇到 VIP 歌曲 →
 直接跳过」的真机上机效果；后者与第 1 条走同一条代码路径。
 
+## 本机工具链落地与首轮上机（2026-12-10）
+
+这台机器此前**没有** VS / MSBuild / Windows SDK，`windows/` 只能 `dotnet test`（Core）。本轮把工具链
+装齐并跑通了完整构建与注册运行。
+
+| # | 项目 | 结果 |
+|---|---|---|
+| 1 | VS 2022 Build Tools + UWP 工作负载 + Win11 SDK 10.0.22621 | ✅ `vs_BuildTools.exe --quiet --wait --norestart --add Microsoft.VisualStudio.Workload.UniversalBuildTools --add Microsoft.VisualStudio.Component.Windows11SDK.22621`，退出码 0 |
+| 2 | 开发者模式 | ✅ `HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\AppModelUnlock` 的 `AllowDevelopmentWithoutDevLicense` / `AllowAllTrustedApps` = 1（同一支提权脚本里写） |
+| 3 | `MSBuild /t:Restore` + Release\|x64 构建 | ✅ 五个项目全部还原；.NET Native（ilc）出机器码；产物 `AppPackages\Ncrust.App_1.0.4.0_x64_Test\Ncrust.App_1.0.4.0_x64.msix`（4.4 MB） |
+| 4 | `Add-AppxPackage -Register bin\Release\ilc\AppxManifest.xml` | ✅ Windows 10 19044 上注册成功（Status: Ok） |
+| 5 | 启动 | ✅ `boot.log` 走完 ctor → Navigate → Activate；无 `crash.log`；界面渲染见截图 |
+| 6 | Core 单测 | ✅ 444 条通过 |
+
+**踩到的坑**：VS 安装器这一版**不认 `--log`**（`選項 'log' 未知`，退出码 87）。命令行里带它就
+在 finalize 阶段一秒失败，且错误只写在 `%TEMP%\dd_installer_*.log` 的「Command line errors」里。
+另外 `--installPath` 带空格时若被 PowerShell 拼成裸参数，也会撞同一个 87。
+
+### 本轮修的问题
+
+| issue | 结论 | 证据 |
+|---|---|---|
+| #42 上一首变成回到开头 | 旧实现把 `SINGLE` 与「队列退不动」合并在一个分支，于是 INFINITY（FM / 相似无限）与 SHUFFLE 首项也被 `Seek(0)`。改为按 Android `playPrevious` 逐分支落地：SINGLE 回开头、INFINITY 不动、SHUFFLE 首项不动、其余后退一步。入口加 `App.Trace`（模式 / 索引 / 队列长度 / 列表项数） | `spec/fixtures/queue` 新增 previous / next 夹具（`709c5f5`）+ Core 测试；**真机复现待补**（需要登录态才取得到播放链接） |
+| #38 定时播放（Windows 侧缺失） | 新增 `Playback/SleepTimer`（15/30/45/60 分钟，到点暂停）+ 设置页「播放」分组的下拉与「剩余 MM:SS」状态行 | 构建通过；本机点击验收：选中 15 分钟 → 「剩余 14:58 后自动暂停」→ 倒计时递减（14:58 → 14:44 → 14:30）→ 选「关闭」后状态行消失 |
+| #45 未登录却显示「登录已失效」 | 截图发现：全新安装、从未登录，首页顶部挂着失效横幅，且「曾登录」标记被写脏。根因是 `SessionMonitor` 收到 301 就 `MarkExpired()`，**不管本地有没有凭证**，且一次就清持久化 cookie。按 Android `ExpiryConfirmation` 重写：连续 2 次 `account/get` 明确失效才清 cookie，301 只翻状态，无凭证时什么都不做 | 清空 `LocalState` 后重新注册运行：`boot.log` 只有 `session: LoggedOut`，横幅不再出现；`dotnet test` 444 条（新增会话 / 确认计数 9 条） |
+| #40 VIP 歌曲卡住 | 1.0.3 的 `SkipUnopenable` 修复仍在；本轮未能复测（本机账号是黑胶，取不到「非会员遇到 VIP」的链路） | 见上节 2026-11-13 的构造用例 |
+
 ## 当前状态速览
 
-- **阶段 1（Ncrust.Core）全部完成**，Core 测试 230 个通过（含均衡器、INFINITY 续播）；阶段 2 平台层 + 独立登录窗口完成；
-  阶段 3 PlaybackEngine 经 review 修正并上机验证可播放。Release|x64 + .NET Native 构建零警告。
+- **阶段 1（Ncrust.Core）全部完成**，Core 测试 444 个通过（含均衡器、INFINITY 续播、会话失效确认）；
+  阶段 2 平台层 + 独立登录窗口完成；阶段 3 PlaybackEngine 经 review 修正并上机验证可播放。
+  2026-12-10 起本机工具链齐备：Release|x64 + .NET Native 构建零错误，MSIX 已注册运行。
 - 外壳（标准汉堡菜单 + 自定义标题栏）、Groove 式传输栏、搜索页（原生 Pivot）、首页均已上机验证（见上节）。
-- 设置页与 10 段均衡器已落地，均衡器负责人已验（历史记录见上节）；当前清单版本为 1.0.3.0。
+- 设置页与 10 段均衡器已落地，均衡器负责人已验（历史记录见上节）；当前清单版本为 1.0.4.0。
+  设置页「播放」分组现有：歌词翻译、非会员遇到 VIP 歌曲、无缝播放、睡眠定时器（2026-12-10 新增，本机点击验收）。
 - 歌词 / 队列、详情页、音乐库、右键菜单、私人 FM / INFINITY 已落地，与 Android 主干基本对齐。
 - 搜索历史入口与窄窗口歌词 / 队列已有源码实现；设备交互验收仍待补。后续功能包括多选批量与 i18n。
+- **仍未验**：真实登录态下的播放（#42 真机复现、#40 VIP 跳过链路）、托盘（#31）与全局媒体热键（#41）——
+  后两者在 UWP AppContainer 里做不到，需要附带完全信任的 Win32 辅助进程，属立项级决策（见 `PLAN_2026-10.md`）。
