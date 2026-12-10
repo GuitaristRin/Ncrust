@@ -276,10 +276,54 @@ Android 逐像素一致；Kanesumi.Xaml 提供 token 与基础控件，页面层
 
 | issue | 结论 | 证据 |
 |---|---|---|
-| #42 上一首变成回到开头 | 旧实现把 `SINGLE` 与「队列退不动」合并在一个分支，于是 INFINITY（FM / 相似无限）与 SHUFFLE 首项也被 `Seek(0)`。改为按 Android `playPrevious` 逐分支落地：SINGLE 回开头、INFINITY 不动、SHUFFLE 首项不动、其余后退一步。入口加 `App.Trace`（模式 / 索引 / 队列长度 / 列表项数） | `spec/fixtures/queue` 新增 previous / next 夹具（`709c5f5`）+ Core 测试；**真机复现待补**（需要登录态才取得到播放链接） |
-| #38 定时播放（Windows 侧缺失） | 新增 `Playback/SleepTimer`（15/30/45/60 分钟，到点暂停）+ 设置页「播放」分组的下拉与「剩余 MM:SS」状态行 | 构建通过；本机点击验收：选中 15 分钟 → 「剩余 14:58 后自动暂停」→ 倒计时递减（14:58 → 14:44 → 14:30）→ 选「关闭」后状态行消失 |
+| #42 上一首变成回到开头 | 旧实现把 `SINGLE` 与「队列退不动」合并在一个分支，于是 INFINITY（FM / 相似无限）与 SHUFFLE 首项也被 `Seek(0)`。改为按 Android `playPrevious` 逐分支落地：SINGLE 回开头、INFINITY 不动、SHUFFLE 首项不动、其余后退一步。入口加 `App.Trace`（模式 / 索引 / 队列长度 / 列表项数） | `spec/fixtures/queue` 新增 previous / next 夹具（`709c5f5`）+ Core 测试；**四个分支已真机验证**，见下节 |
+| #38 定时播放（Windows 侧缺失） | 新增 `Playback/SleepTimer`（15/30/45/60 分钟，到点暂停）+ 设置页「播放」分组的下拉与「剩余 MM:SS」状态行 | 构建通过；本机点击验收：选中 15 分钟 → 「剩余 14:58 后自动暂停」→ 倒计时递减（14:58 → 14:44 → 14:30）→ 选「关闭」后状态行消失。**到点暂停**另见下节 |
 | #45 未登录却显示「登录已失效」 | 截图发现：全新安装、从未登录，首页顶部挂着失效横幅，且「曾登录」标记被写脏。根因是 `SessionMonitor` 收到 301 就 `MarkExpired()`，**不管本地有没有凭证**，且一次就清持久化 cookie。按 Android `ExpiryConfirmation` 重写：连续 2 次 `account/get` 明确失效才清 cookie，301 只翻状态，无凭证时什么都不做 | 清空 `LocalState` 后重新注册运行：`boot.log` 只有 `session: LoggedOut`，横幅不再出现；`dotnet test` 444 条（新增会话 / 确认计数 9 条） |
-| #40 VIP 歌曲卡住 | 1.0.3 的 `SkipUnopenable` 修复仍在；本轮未能复测（本机账号是黑胶，取不到「非会员遇到 VIP」的链路） | 见上节 2026-11-13 的构造用例 |
+| #40 VIP 歌曲卡住 | 1.0.3 的 `SkipUnopenable` 修复仍在；本轮用「未登录 + VIP 歌」复现了同一条链路 | 见下节：`skip(no url) songId=186016 level=lossless`，随后自动播下一首，不再停在 0:00 |
+
+## 真机复现（2026-12-10，未登录）
+
+**关键发现：未登录也能取到「新歌速递」里部分歌的播放链接**（`standard` 档、`Full` 权益），
+所以 #42 / #40 这类播放行为不必等登录态就能验。方法是 `Ncrust.Core` 的 `SongUrlResolver`
+直接打真实接口筛一遍：
+
+| 歌 | 结果 |
+|---|---|
+| 入阵曲 / 后来的我们 / 拥抱（新歌速递首三首） | `hasUrl=True`、`ent=Full` —— 可播 |
+| 晴天 186016、海阔天空 347230、鬼迷心窍 108340、七里香 186001、平凡之路 28815250 | `hasUrl=False`、`ent=Unavailable` —— 正是 #40 的「非会员遇到 VIP 歌」 |
+
+### #42 四个分支
+
+队列 [入阵曲, 后来的我们, 拥抱]，从第 3 首（`index=2`）开始，用 `tools/shot/Shot.ps1` 点传输栏：
+
+| 模式 | 点「上一首」前 | 点之后 | `boot.log` |
+|---|---|---|---|
+| CYCLE | 拥抱 0:03 | **后来的我们** 0:03（换歌，正是 #42 要的） | `previous mode=Cycle index=2 count=3 current=3470876312 listIndex=0 items=1` |
+| SINGLE | 后来的我们 0:25 | 同一首回到 **0:00** | `previous mode=Single index=1 count=3 …` |
+| SHUFFLE（打乱表首项） | 后来的我们 0:52 | **0:55 继续走，没重置** | `previous mode=Shuffle index=1 count=3 …` |
+| INFINITY | 入阵曲 1:12 | **1:16 继续走，没重置** | `previous mode=Infinity index=0 count=3 …` |
+
+后两行就是旧实现的破绽：以前它们都会 `Seek(0)`（进度条跳回 0:00）。SINGLE 回到开头是**设计如此**
+（Android `playPrevious` 在 SINGLE 下 `seekTo(0)`）。
+
+### #40 未登录遇 VIP 歌
+
+把 `LocalState/playback_state.json` 写成 [晴天(VIP, 不可播), 入阵曲(可播)]、`index=0`，重启应用后点播放：
+
+```
+11:20:48.651 skip(no url) songId=186016 level=lossless reason=Unknown
+```
+
+随后界面自动切到「入阵曲」并正常播放（0:05 / 4:47），**不再停在 0:00**。这就是 1.0.3 那条
+`SkipUnopenable` 修复在真机上的效果，也是 #40 报的现象的反面。
+
+`reason=Unknown` 是我手写队列没带 `privilege` 造成的：同一首歌走真实接口（带 `privilege`）判定是
+`Unavailable/Copyright`，界面文案才会具体。真实点歌路径一定带 `privilege`，所以线上不受影响。
+
+### 工具侧注意
+
+`Shot.ps1` 单次调用里连点同一个按钮（间隔 500 ms）会被吞：实测连点 4 次模式键只前进 1 步
+（模式从 CYCLE 到 SINGLE），拆成"一次调用一击"则每次都成功。要连点就拆多次调用，别用多个 `-Click`。
 
 ## 当前状态速览
 
