@@ -33,3 +33,5 @@ benchmark/output/
 
 .sh
 CLAUDE.md
+# 本地 agent 状态（Claude Code 的 worktrees / 本机设置），不入库
+.claude/
