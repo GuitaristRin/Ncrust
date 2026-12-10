@@ -111,13 +111,23 @@
             </Grid>
         </muxc:NavigationView>
 
-        <!-- 自定义标题栏：拖动区。左边距随 NavigationView 的显示模式调整，给返回 / 汉堡按钮让位。 -->
-        <Grid
+        <!--
+          自定义标题栏：既是窗口拖动区，也是**独立的一层表面**。
+
+          为什么必须有自己的背景：内容延伸进标题栏（ExtendViewIntoTitleBar），标题栏这一条原本是
+          透空的 —— 左边露出 NavigationView 窗格的亚克力、右边露出页面，两种材质在 x=240 处拼出
+          一道竖缝；加上播放卡片的亚克力之后更明显（卡片被让出 32px，顶边正好在这条下面），
+          看起来像"顶上一块没做完"。现在整条用与播放卡片同一个亚克力画刷，收起时是一条克制的
+          磨砂条，展开时与卡片连成一片。
+
+          左边距随 NavigationView 显示模式调整，给返回 / 汉堡按钮让位（见 NavDisplayModeChanged）。
+        -->
+        <Border
             x:Name="AppTitleBar"
             Grid.Row="0"
             Height="32"
             VerticalAlignment="Top"
-            Background="Transparent"
+            Background="{ThemeResource KPlayerSurfaceBrush}"
             Canvas.ZIndex="1">
             <StackPanel
                 Margin="12,0,0,0"
@@ -135,7 +145,7 @@
                     Foreground="{ThemeResource KOnBackgroundBrush}"
                     Text="Ncrust" />
             </StackPanel>
-        </Grid>
+        </Border>
 
         <player:PlayerHost x:Name="Player" Grid.RowSpan="2" />
 

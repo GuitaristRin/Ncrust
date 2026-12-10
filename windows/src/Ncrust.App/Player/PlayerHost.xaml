@@ -74,7 +74,7 @@
         -->
         <Grid
             x:Name="Card"
-            Background="{ThemeResource KBackgroundBrush}"
+            Background="{ThemeResource KPlayerSurfaceBrush}"
             IsHitTestVisible="False">
             <Grid x:Name="CardContent">
                 <AppBarButton

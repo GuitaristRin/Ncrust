@@ -211,12 +211,30 @@ namespace Ncrust.Shell
             OverlayHost.Margin = new Thickness(0, height, 0, 0);
         }
 
-        /// <summary>标题文字给左上角的返回 / 汉堡按钮让位（最小模式两个按钮都在标题栏这一行）。</summary>
+        /// <summary>
+        /// 标题栏里的 Ncrust 标记给左上角的返回 / 汉堡按钮让位。
+        ///
+        /// 三种显示模式要分开算：**展开态**（窗格常驻）的按钮在窗格内部、位于标题栏这一行**下面**，
+        /// 标题栏这一条是空的 —— 所以左边距要归零，否则标记会浮在窗格顶部的空白里（实测：1280 宽
+        /// 的窗口里被推到 x≈60，看着"偏右"）。紧凑态按钮占住左侧一条 48 宽的列，最小态汉堡与返回
+        /// 都在标题栏这一行，才需要让出 48 / 96。
+        /// </summary>
         private void NavDisplayModeChanged(muxc.NavigationView sender, muxc.NavigationViewDisplayModeChangedEventArgs args)
         {
-            var left = sender.DisplayMode == muxc.NavigationViewDisplayMode.Minimal
-                ? sender.CompactPaneLength * 2
-                : sender.CompactPaneLength;
+            double left;
+            switch (sender.DisplayMode)
+            {
+                case muxc.NavigationViewDisplayMode.Minimal:
+                    left = sender.CompactPaneLength * 2;
+                    break;
+                case muxc.NavigationViewDisplayMode.Compact:
+                    left = sender.CompactPaneLength;
+                    break;
+                default:
+                    left = 0;
+                    break;
+            }
+
             AppTitleBar.Margin = new Thickness(left, 0, 0, 0);
         }
 
