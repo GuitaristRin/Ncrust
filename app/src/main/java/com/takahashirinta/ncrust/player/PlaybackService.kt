@@ -698,8 +698,8 @@ class PlaybackService : MediaLibraryService() {
     }
 
     /**
-     * 没有界面时自己推进队列：会话（队列 + 索引 + 模式 + 乱序表）是整块落盘的，判定复用
-     * [PlaybackQueueLogic.stepNext] / [PlaybackQueueLogic.stepPrevious]，与界面走同一份规则。
+     * 没有界面时自己推进队列：会话（队列 + 索引 + 模式 + 乱序表）是整块落盘的，计划复用
+     * [PlaybackQueueLogic.planWithoutUi]（内部就是 `stepNext` / `stepPrevious`），与界面走同一份规则。
      *
      * 已知的能力缺口，都是"没有界面就拿不到"的东西，选择降级而不是假装成功：
      *  - INFINITY 到队尾无处续播（续播要调 FM / 相似歌曲接口并由界面接管队列）→ 暂停；
@@ -708,81 +708,60 @@ class PlaybackService : MediaLibraryService() {
     private fun backgroundNavigate(forward: Boolean) {
         scope.launch {
             val session = PlaybackStateManager.getSession(this@PlaybackService)
-            if (session == null || session.queue.isEmpty()) {
+            if (session == null) {
                 Log.d(TAG, "background navigate: no session, ignored")
                 return@launch
             }
-            val index = PlaybackQueueLogic.resolveCurrentIndex(
-                session.queue, currentSongIdFromPlayer(), session.queueIndex
+            val actualSongId = currentSongIdFromPlayer()
+            val plan = PlaybackQueueLogic.planWithoutUi(
+                session, actualSongId.takeIf { it > 0 }, forward
             )
-            var shuffledIndices = session.shuffledIndices
-            var shuffledPosition = session.shuffledPosition
-            val step = if (forward) {
-                PlaybackQueueLogic.stepNext(
-                    session.queue, index, session.playMode, shuffledIndices, shuffledPosition
-                )
-            } else {
-                PlaybackQueueLogic.stepPrevious(
-                    session.queue, index, session.playMode, shuffledIndices, shuffledPosition
-                )
-            }
-            Log.d(TAG, "background navigate forward=$forward mode=${session.playMode} index=$index step=$step")
-
-            val targetIndex = when (step) {
-                is PlaybackQueueLogic.Step.Play -> {
-                    if (step.shuffledPosition >= 0) shuffledPosition = step.shuffledPosition
-                    step.index
-                }
-                PlaybackQueueLogic.Step.NewShuffleRound -> {
-                    val round = PlaybackQueueLogic.newShuffleRound(session.queue.size, index)
-                    if (round.isEmpty()) return@launch
-                    shuffledIndices = round
-                    shuffledPosition = 0
-                    round.first()
-                }
-                PlaybackQueueLogic.Step.Repeat -> index
-                PlaybackQueueLogic.Step.Restart -> {
+            Log.d(TAG, "background navigate forward=$forward actual=$actualSongId plan=$plan")
+            when (plan) {
+                PlaybackQueueLogic.Plan.Ignore -> return@launch
+                PlaybackQueueLogic.Plan.SeekStart -> {
                     player.seekTo(0)
                     return@launch
                 }
-                // LINE 到队尾 / INFINITY 到队尾（无界面无法续播）：保持末曲并暂停。
-                PlaybackQueueLogic.Step.Stop, PlaybackQueueLogic.Step.Continue -> {
-                    PlaybackStateManager.saveSession(
-                        this@PlaybackService, session.copy(queueIndex = index)
-                    )
+                // 队尾且无处续播（LINE / 无界面的 INFINITY）：保持末曲并暂停。
+                PlaybackQueueLogic.Plan.Pause -> {
                     player.pause()
                     return@launch
                 }
-                PlaybackQueueLogic.Step.None -> return@launch
+                is PlaybackQueueLogic.Plan.Play -> playBackgroundPlan(session, plan)
             }
-
-            val song = session.queue.getOrNull(targetIndex)
-            if (song == null) {
-                Log.w(TAG, "background navigate: target $targetIndex out of range")
-                return@launch
-            }
-            val title = song.name
-            val artist = song.artists?.joinToString("/") { it.name } ?: ""
-            val artwork = song.album?.picUrl ?: ""
-            val result = runCatching { SongUrlFetcher.fetch(song.id, currentQualityLevel(), song.privilege) }
-                .getOrNull()
-            val url = result?.url
-            if (url == null) {
-                Log.w(TAG, "background navigate: songId=${song.id} has no playable url, keep current")
-                return@launch
-            }
-            // 先落盘索引再起播：播放器 setMediaItem 之后 onMediaItemTransition 会把
-            // "真正在响的歌"写回单曲状态，两者指向同一首。
-            PlaybackStateManager.saveSession(
-                this@PlaybackService,
-                session.copy(
-                    queueIndex = targetIndex,
-                    shuffledIndices = shuffledIndices,
-                    shuffledPosition = shuffledPosition
-                )
-            )
-            playUrl(url, song.id, title, artist, artwork)
         }
+    }
+
+    private suspend fun playBackgroundPlan(
+        session: PlaybackStateManager.PlaybackSession,
+        plan: PlaybackQueueLogic.Plan.Play
+    ) {
+        val song = plan.queue.getOrNull(plan.index)
+        if (song == null) {
+            Log.w(TAG, "background navigate: target ${plan.index} out of range")
+            return
+        }
+        val title = song.name
+        val artist = song.artists?.joinToString("/") { it.name } ?: ""
+        val artwork = song.album?.picUrl ?: ""
+        val url = runCatching { SongUrlFetcher.fetch(song.id, currentQualityLevel(), song.privilege) }
+            .getOrNull()?.url
+        if (url == null) {
+            Log.w(TAG, "background navigate: songId=${song.id} has no playable url, keep current")
+            return
+        }
+        // 先落盘索引再起播：播放器 setMediaItem 之后 onMediaItemTransition 会把
+        // "真正在响的歌"写回单曲状态，两者指向同一首。
+        PlaybackStateManager.saveSession(
+            this,
+            session.copy(
+                queueIndex = plan.index,
+                shuffledIndices = plan.shuffledIndices,
+                shuffledPosition = plan.shuffledPosition
+            )
+        )
+        playUrl(url, song.id, title, artist, artwork)
     }
 
     /**

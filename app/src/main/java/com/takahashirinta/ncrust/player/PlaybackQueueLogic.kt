@@ -139,6 +139,67 @@ object PlaybackQueueLogic {
     }
 
     /**
+     * 没有界面时（Activity 已被系统回收、`PlayerViewModel` 清空了媒体回调）的一次推进计划。
+     *
+     * 把「落盘的会话 + 播放器实际在播的歌」算成下一步动作，`PlaybackService.backgroundNavigate`
+     * 只负责执行（取链 → 起播 → 落盘）。抽成纯函数是为了能在 JVM 里钉住：会话索引过期时要按
+     * **实际在播的歌**回查（issue #32 的同一条不变量）、乱序一轮走完要换新表、LINE / INFINITY
+     * 到队尾时无界面无处续播只能暂停。
+     */
+    sealed interface Plan {
+        /** 播 [index]，并把乱序表 / 游标按给定值写回会话。 */
+        data class Play(
+            val queue: List<SongItem>,
+            val index: Int,
+            val shuffledIndices: List<Int>,
+            val shuffledPosition: Int
+        ) : Plan
+
+        /** 回到当前曲开头（SINGLE 的「上一首」）。 */
+        data object SeekStart : Plan
+
+        /** 队尾且无处续播：暂停，保持末曲。 */
+        data object Pause : Plan
+
+        /** 没有可做的（空队列 / 没有上一首 / 没有下一首）。 */
+        data object Ignore : Plan
+    }
+
+    fun planWithoutUi(
+        session: PlaybackStateManager.PlaybackSession,
+        actualSongId: Long?,
+        forward: Boolean
+    ): Plan {
+        if (session.queue.isEmpty()) return Plan.Ignore
+        // 会话索引可能是旧的（进程被杀前写的）：以播放器里真正在响的那首为准回查。
+        val index = resolveCurrentIndex(session.queue, actualSongId, session.queueIndex)
+        val shuffledIndices = session.shuffledIndices
+        val shuffledPosition = session.shuffledPosition
+        val step = if (forward) {
+            stepNext(session.queue, index, session.playMode, shuffledIndices, shuffledPosition)
+        } else {
+            stepPrevious(session.queue, index, session.playMode, shuffledIndices, shuffledPosition)
+        }
+        return when (step) {
+            is Step.Play -> Plan.Play(
+                session.queue,
+                step.index,
+                shuffledIndices,
+                if (step.shuffledPosition >= 0) step.shuffledPosition else shuffledPosition
+            )
+            Step.NewShuffleRound -> {
+                val round = newShuffleRound(session.queue.size, index)
+                if (round.isEmpty()) Plan.Ignore
+                else Plan.Play(session.queue, round.first(), round, 0)
+            }
+            Step.Repeat -> Plan.Play(session.queue, index, shuffledIndices, shuffledPosition)
+            Step.Restart -> Plan.SeekStart
+            Step.Stop, Step.Continue -> Plan.Pause
+            Step.None -> Plan.Ignore
+        }
+    }
+
+    /**
      * 把播放器回报的 [actualSongId] 映射回应用队列索引。
      * 映射不到（队列被外部替换/歌曲已移除）时退回 [fallbackIndex]，并夹到合法范围。
      */
