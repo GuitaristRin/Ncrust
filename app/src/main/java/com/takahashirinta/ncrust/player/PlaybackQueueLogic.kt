@@ -168,7 +168,8 @@ object PlaybackQueueLogic {
     fun planWithoutUi(
         session: PlaybackStateManager.PlaybackSession,
         actualSongId: Long?,
-        forward: Boolean
+        forward: Boolean,
+        natural: Boolean = false
     ): Plan {
         if (session.queue.isEmpty()) return Plan.Ignore
         // 会话索引可能是旧的（进程被杀前写的）：以播放器里真正在响的那首为准回查。
@@ -176,7 +177,7 @@ object PlaybackQueueLogic {
         val shuffledIndices = session.shuffledIndices
         val shuffledPosition = session.shuffledPosition
         val step = if (forward) {
-            stepNext(session.queue, index, session.playMode, shuffledIndices, shuffledPosition)
+            stepNext(session.queue, index, session.playMode, shuffledIndices, shuffledPosition, natural)
         } else {
             stepPrevious(session.queue, index, session.playMode, shuffledIndices, shuffledPosition)
         }

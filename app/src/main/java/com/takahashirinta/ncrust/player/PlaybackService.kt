@@ -245,7 +245,7 @@ class PlaybackService : MediaLibraryService() {
                         "STATE_ENDED count=${player.mediaItemCount} " +
                             "index=${player.currentMediaItemIndex} songId=${currentSongIdFromPlayer()}"
                     )
-                    onPlaybackEnded?.invoke()
+                    onPlaybackEndedOrFallback()
                 }
                 onBufferingChanged?.invoke(state == Player.STATE_BUFFERING)
                 updatePlaybackState()
@@ -686,6 +686,24 @@ class PlaybackService : MediaLibraryService() {
 
     private fun navigatePrevious() = navigate(forward = false)
 
+    /**
+     * 一首播到自然结束。
+     *
+     * 有界面时交给 MainScreen（它才知道 FM 续播、界面提示与快照）；界面不在了就走同一条兜底，
+     * **按自然结束的语义**（SINGLE 重复本曲，其余前进）—— 否则后台播到队尾就停住，而用户
+     * 什么都没做错，只是 Activity 被系统回收过。
+     */
+    private fun onPlaybackEndedOrFallback() {
+        val callback = onPlaybackEnded
+        if (callback != null) {
+            Log.d(TAG, "natural end -> ui")
+            callback.invoke()
+            return
+        }
+        Log.d(TAG, "natural end -> background (no ui callback)")
+        backgroundNavigate(forward = true, natural = true)
+    }
+
     private fun navigate(forward: Boolean) {
         val callback = if (forward) onPlaybackNext else onPlaybackPrevious
         if (callback != null) {
@@ -705,7 +723,7 @@ class PlaybackService : MediaLibraryService() {
      *  - INFINITY 到队尾无处续播（续播要调 FM / 相似歌曲接口并由界面接管队列）→ 暂停；
      *  - 不再触发界面侧的预载、播放快照与 FM 标记变化；下次回到界面后由会话恢复对齐。
      */
-    private fun backgroundNavigate(forward: Boolean) {
+    private fun backgroundNavigate(forward: Boolean, natural: Boolean = false) {
         scope.launch {
             val session = PlaybackStateManager.getSession(this@PlaybackService)
             if (session == null) {
@@ -714,9 +732,9 @@ class PlaybackService : MediaLibraryService() {
             }
             val actualSongId = currentSongIdFromPlayer()
             val plan = PlaybackQueueLogic.planWithoutUi(
-                session, actualSongId.takeIf { it > 0 }, forward
+                session, actualSongId.takeIf { it > 0 }, forward, natural
             )
-            Log.d(TAG, "background navigate forward=$forward actual=$actualSongId plan=$plan")
+            Log.d(TAG, "background navigate forward=$forward natural=$natural actual=$actualSongId plan=$plan")
             when (plan) {
                 PlaybackQueueLogic.Plan.Ignore -> return@launch
                 PlaybackQueueLogic.Plan.SeekStart -> {

@@ -209,4 +209,26 @@ class PlaybackQueueStepTest {
             PlaybackQueueLogic.planWithoutUi(session(queue, 1, QueueModes.INFINITY), 1L, forward = false)
         )
     }
+
+    @Test
+    fun `natural end without ui repeats the single song instead of advancing`() {
+        // 自然结束与手动下一首在 SINGLE 上必须分开：后台播完一首（界面已被回收）要重复本曲，
+        // 按「手动下一首」的语义推进会让单曲循环在后台变成顺序播放。
+        val manual = PlaybackQueueLogic.planWithoutUi(
+            session(queue, 1, QueueModes.SINGLE), actualSongId = null, forward = true, natural = false
+        )
+        val natural = PlaybackQueueLogic.planWithoutUi(
+            session(queue, 1, QueueModes.SINGLE), actualSongId = null, forward = true, natural = true
+        )
+        assertEquals(PlaybackQueueLogic.Plan.Play(queue, 2, emptyList(), 0), manual)
+        assertEquals(PlaybackQueueLogic.Plan.Play(queue, 1, emptyList(), 0), natural)
+    }
+
+    @Test
+    fun `natural end in cycle mode still advances`() {
+        val plan = PlaybackQueueLogic.planWithoutUi(
+            session(queue, 0, QueueModes.CYCLE), actualSongId = null, forward = true, natural = true
+        )
+        assertEquals(PlaybackQueueLogic.Plan.Play(queue, 1, emptyList(), 0), plan)
+    }
 }
