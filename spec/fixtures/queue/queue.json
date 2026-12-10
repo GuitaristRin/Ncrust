@@ -375,5 +375,109 @@
       "op": { "type": "remove", "index": 0 }
     },
     "expect": { "queue": [2, 3, 4], "current": 1, "shuffleValid": true }
+  },
+  {
+    "id": "queue.previous.steps-back",
+    "kind": "op",
+    "description": "普通后退一步：当前索引减一，队列内容不变。",
+    "source": "windows/.../PlaybackQueue.MovePrevious ↔ app/.../MainActivity.kt playPrevious",
+    "input": {
+      "queue": [5, 1, 3],
+      "current": 2,
+      "mode": "CYCLE",
+      "op": { "type": "previous" }
+    },
+    "expect": { "queue": [5, 1, 3], "current": 1, "returned": 1 }
+  },
+  {
+    "id": "queue.previous.wraps-at-head",
+    "kind": "op",
+    "description": "CYCLE 在队首按上一首回绕到队尾（与 Android playPrevious 的 else 分支一致）。",
+    "source": "app/.../MainActivity.kt playPrevious（else → currentQueueIndex-1 或 size-1）",
+    "input": {
+      "queue": [5, 1, 3],
+      "current": 0,
+      "mode": "CYCLE",
+      "op": { "type": "previous" }
+    },
+    "expect": { "queue": [5, 1, 3], "current": 2, "returned": 3 }
+  },
+  {
+    "id": "queue.previous.single-mode-restarts",
+    "kind": "op",
+    "description": "SINGLE 模式下上一首不动索引、返回当前曲，播放器据此回到开头（Android 走 seekTo(0)）。",
+    "source": "app/.../MainActivity.kt playPrevious（SINGLE → seekTo(0)）",
+    "input": {
+      "queue": [5, 1, 3],
+      "current": 1,
+      "mode": "SINGLE",
+      "op": { "type": "previous" }
+    },
+    "expect": { "queue": [5, 1, 3], "current": 1, "returned": 1 }
+  },
+  {
+    "id": "queue.previous.single-song-queue-returns-current",
+    "kind": "op",
+    "description": "只有一首歌时上一首只能回到它自己 —— 界面表现为「回到开头」，这是唯一合法的一种。",
+    "source": "app/.../MainActivity.kt playPrevious（else → size-1 == 0）",
+    "input": {
+      "queue": [7],
+      "current": 0,
+      "mode": "CYCLE",
+      "op": { "type": "previous" }
+    },
+    "expect": { "queue": [7], "current": 0, "returned": 7 }
+  },
+  {
+    "id": "queue.previous.infinity-not-possible",
+    "kind": "op",
+    "description": "INFINITY（私人 FM / 相似无限）不可回退：返回 null 且不改索引（Android 直接 return）。",
+    "source": "app/.../MainActivity.kt playPrevious（INFINITY → return）",
+    "input": {
+      "queue": [5, 1, 3],
+      "current": 1,
+      "mode": "INFINITY",
+      "op": { "type": "previous" }
+    },
+    "expect": { "queue": [5, 1, 3], "current": 1, "returned": null }
+  },
+  {
+    "id": "queue.previous.shuffle-at-first-is-null",
+    "kind": "op",
+    "description": "SHUFFLE 打乱表还在首位时没有上一首：返回 null、索引不变（Android 同样不做任何事）。",
+    "source": "app/.../MainActivity.kt playPrevious（SHUFFLE → if (shuffledPosition > 0)）",
+    "input": {
+      "queue": [5, 1, 3],
+      "current": 1,
+      "mode": "SHUFFLE",
+      "op": { "type": "previous" }
+    },
+    "expect": { "queue": [5, 1, 3], "current": 1, "returned": null }
+  },
+  {
+    "id": "queue.next.line-stops-at-tail",
+    "kind": "op",
+    "description": "LINE（顺序播放）到队尾没有下一首：返回 null 且不动索引。",
+    "source": "app/.../MainActivity.kt playNext（LINE 到队尾停下）",
+    "input": {
+      "queue": [5, 1, 3],
+      "current": 2,
+      "mode": "LINE",
+      "op": { "type": "next" }
+    },
+    "expect": { "queue": [5, 1, 3], "current": 2, "returned": null }
+  },
+  {
+    "id": "queue.next.cycle-wraps-at-tail",
+    "kind": "op",
+    "description": "CYCLE 在队尾按下一首回绕到队首。",
+    "source": "app/.../MainActivity.kt playNext（CYCLE 回绕）",
+    "input": {
+      "queue": [5, 1, 3],
+      "current": 2,
+      "mode": "CYCLE",
+      "op": { "type": "next" }
+    },
+    "expect": { "queue": [5, 1, 3], "current": 0, "returned": 5 }
   }
 ]

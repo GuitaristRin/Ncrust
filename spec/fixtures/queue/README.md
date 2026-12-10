@@ -14,13 +14,15 @@
 
 ```
 input:  { "queue": [id...], "current": <int, -1 表示无当前>, "mode": "CYCLE|SINGLE|SHUFFLE|LINE|INFINITY", "op": { ... } }
-expect: { "queue": [id...], "current": <int>, "shuffleValid": <bool, 仅 SHUFFLE 用例> }
+expect: { "queue": [id...], "current": <int>, "shuffleValid": <bool, 仅 SHUFFLE 用例>, "returned": <id|null, 仅前进/后退> }
 ```
 
 `op.type`：
 
 | type | 字段 | 语义 |
 |---|---|---|
+| `next` | —— | 前进一步（`MoveNext`）；`returned` 断言它返回的歌 id（null = 无下一首） |
+| `previous` | —— | 后退一步（`MovePrevious`）；`returned` 同上 |
 | `insertNext` | `id` | 去重后插到当前歌的下一首；当前歌不变 |
 | `append` | `id` | 去重后加到队尾；当前歌不变 |
 | `playSong` | `id` | = insertNext 后把当前切到该曲 |

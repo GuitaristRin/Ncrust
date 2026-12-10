@@ -8,6 +8,9 @@ namespace Ncrust.Core.Tests;
 /// <summary>spec/fixtures/queue 的逐条验证。</summary>
 public class PlaybackQueueTests
 {
+    /// <summary>最近一次前进 / 后退 op 的返回值（没有则 null）。</summary>
+    private SongItem? _lastReturned;
+
     public static IEnumerable<object[]> Cases() =>
         Spec.LoadJson("fixtures", "queue", "queue.json")
             .RootElement
@@ -37,6 +40,14 @@ public class PlaybackQueueTests
         Assert.Equal(ExpectedSongs(expect), queue.Songs.Select(s => s.Id).ToArray());
         Assert.Equal(expect.GetProperty("current").GetInt32(), queue.CurrentIndex);
 
+        // 前进 / 后退类 op 额外锁定返回值：引擎按「返回 null 就回到开头」处理，
+        // 返回值一旦变了，界面行为就跟着变（#42 的判据）。
+        if (expect.TryGetProperty("returned", out var returned))
+        {
+            var expectedId = returned.ValueKind == JsonValueKind.Null ? (long?)null : returned.GetInt64();
+            Assert.Equal(expectedId, _lastReturned?.Id);
+        }
+
         if (expect.TryGetProperty("shuffleValid", out var valid) && valid.GetBoolean())
         {
             var expectedIndices = Enumerable.Range(0, queue.Songs.Count).ToHashSet();
@@ -55,10 +66,17 @@ public class PlaybackQueueTests
         Assert.Null(queue.Current);
     }
 
-    private static void Apply(PlaybackQueue queue, JsonElement op)
+    private void Apply(PlaybackQueue queue, JsonElement op)
     {
+        _lastReturned = null;
         switch (op.GetProperty("type").GetString())
         {
+            case "next":
+                _lastReturned = queue.MoveNext();
+                break;
+            case "previous":
+                _lastReturned = queue.MovePrevious();
+                break;
             case "insertNext":
                 queue.InsertNext(Song(op.GetProperty("id").GetInt64()));
                 break;
