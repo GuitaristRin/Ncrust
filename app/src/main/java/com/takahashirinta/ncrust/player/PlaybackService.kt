@@ -734,7 +734,11 @@ class PlaybackService : MediaLibraryService() {
             val plan = PlaybackQueueLogic.planWithoutUi(
                 session, actualSongId.takeIf { it > 0 }, forward, natural
             )
-            Log.d(TAG, "background navigate forward=$forward natural=$natural actual=$actualSongId plan=$plan")
+            Log.d(
+                TAG,
+                "background navigate forward=$forward natural=$natural actual=$actualSongId " +
+                    "mode=${session.playMode} plan=${planSummary(plan)}"
+            )
             when (plan) {
                 PlaybackQueueLogic.Plan.Ignore -> return@launch
                 PlaybackQueueLogic.Plan.SeekStart -> {
@@ -749,6 +753,21 @@ class PlaybackService : MediaLibraryService() {
                 is PlaybackQueueLogic.Plan.Play -> playBackgroundPlan(session, plan)
             }
         }
+    }
+
+    /**
+     * 日志里只写计划的关键字段。
+     *
+     * `Plan.Play` 是 data class，`toString()` 会把**整个队列**（歌名 / 歌手 / 专辑 / 封面 URL）
+     * 打进 logcat —— 真机上实测一行 8KB 以上，既是日志噪音，也把用户的曲库内容泄进了日志。
+     */
+    private fun planSummary(plan: PlaybackQueueLogic.Plan): String = when (plan) {
+        is PlaybackQueueLogic.Plan.Play ->
+            "Play(index=${plan.index} queue=${plan.queue.size} " +
+                "shuffle=${plan.shuffledIndices.size}@${plan.shuffledPosition})"
+        PlaybackQueueLogic.Plan.Ignore -> "Ignore"
+        PlaybackQueueLogic.Plan.Pause -> "Pause"
+        PlaybackQueueLogic.Plan.SeekStart -> "SeekStart"
     }
 
     private suspend fun playBackgroundPlan(
