@@ -1,0 +1,29 @@
+[workspace]
+members = ["ncrust-core", "ncrust-app"]
+resolver = "2"
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+license = "Apache-2.0"
+authors = ["Takahashi Rinta <mc1586182829@outlook.com>"]
+
+# Kanesumi 0.2.1 的发布名单（11 个 crate 同版本，已上 crates.io）。
+# 消费发布版，不依赖同级源码检出：构建只需要网络或本地 registry 缓存。
+[workspace.dependencies]
+kanesumi-core = "0.2.1"
+kanesumi-canvas = "0.2.1"
+kanesumi-controls = "0.2.1"
+kanesumi-harness = "0.2.1"
+kanesumi-platform = "0.2.1"
+
+[profile.release]
+lto = "thin"
+
+# 本机日常运行 / 截图都用 debug 构建；未优化时渲染线程会占 40% 以上 CPU。
+# 依赖按 -O2 编，应用本身 -O1，保留调试信息与断言。
+[profile.dev]
+opt-level = 1
+
+[profile.dev.package."*"]
+opt-level = 2

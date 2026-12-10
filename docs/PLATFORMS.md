@@ -6,7 +6,7 @@
 |---|---|---|---|
 | Windows 桌面 | C# / UWP + WinUI 2 | `windows/` | 已有客户端与发行线；模块规则见 `windows/AGENTS.md` |
 | Android 主版 | Kotlin / Android + Compose / Media3 | `app/` | 已有客户端与发行线；继续修复更新与阅读体验、研究歌单管理 |
-| Linux | Rust / Kanesumi | 待建立实现目录 | 路线已指定；本轮无应用骨架、构建或 Linux 运行验证 |
+| Linux | Rust / Kanesumi | `rust/` | 首个原型闭环（2026-12-10）：Kanesumi 0.2.1 TreeApp + 控件库；匿名读取 / 搜索 / 歌单与专辑详情 / 歌词 / 取链 / 真实播放 / 扫码登录已跑通；无收藏写入、托盘 / 媒体键与多语言；边界见 `rust/README.md` |
 | Lumia 950 | C++ / WinUI（UWP、Windows.UI.Xaml）/ ARM32 | `lumia/` | 从原 Ritsudou 迁入原型基线；尚未品牌迁移、协议对齐或本轮构建验收 |
 | Android 4 极简版 | 沿用 Walkman 立项的 Kotlin / 原生 View / MediaPlayer | `walkman/` | 已有任务书与 API 16 可行性研究；仓内尚只有任务文档，没有 W0 应用工程 |
 
@@ -15,7 +15,7 @@
 - Ncrust 继续作为网易云音乐第三方客户端，跨端共享协议与行为答案，保留符合平台能力的原生实现。
 - 当前进行中的安卓缺陷与歌单调研继续收尾；平台规划不取消这些工作。
 - Windows 桌面与 Lumia 950 分别维护。Lumia 线采用原型已有的 C++/WinRT + Windows.UI.Xaml，不把桌面 WinUI 包的系统要求直接施加到 Windows 10 Mobile。
-- Linux 采用 Rust / Kanesumi；先另立最小播放闭环任务卡，不在本轮用空目录或占位界面声称完成移植。
+- Linux 采用 Rust / Kanesumi；最小闭环已落地在 `rust/`（Kanesumi 0.2.1 元素树 + 控件）。收藏写入、歌单写操作、托盘 / 媒体键与多语言仍未做，不以占位界面充数。
 - Android 4 极简线承接 `walkman/TASKBOOK.md`：API 16、无 Compose/AndroidX、系统 MediaPlayer、保留原厂音频通路。是否扩展到其他 Android 4 设备，分别验证。
 - Ritsudou 保持 private，独立方向保留但暂缓。其旧 Lumia 开发工作归入 Ncrust，不在两仓并行推进同一客户端。
 

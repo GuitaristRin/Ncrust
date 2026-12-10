@@ -1,0 +1,22 @@
+[package]
+name = "ncrust-core"
+description = "Ncrust Linux · 与 UI 无关的协议与业务规则（对齐 spec/ 夹具）"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+ureq = { version = "2.12", features = ["json"] }
+aes = "0.8"
+cipher = "0.4"
+md-5 = "0.10"
+hex = "0.4"
+base64 = "0.22"
+num-bigint = "0.4"
+num-traits = "0.2"
+rand = "0.8"
+percent-encoding = "2"
+thiserror = "1"
