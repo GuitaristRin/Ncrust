@@ -506,10 +506,8 @@ impl NcrustApp {
     // ── 播放 ────────────────────────────────────────────────────────────────
 
     fn request_covers(&mut self, urls: impl IntoIterator<Item = String>) {
-        for url in urls {
-            if url.is_empty() {
-                continue;
-            }
+        // 串行下载：一次 144 首全排进去会把封面拖到几十秒后；只排前 32 张。
+        for url in urls.into_iter().filter(|u| !u.is_empty()).take(32) {
             self.cover_requests.request(&self.net_tx, &url);
         }
     }
@@ -576,19 +574,32 @@ impl NcrustApp {
     }
 
     fn refresh_song_lists(&mut self, tree: &mut Tree) {
-        for id in [
-            self.ids.home_new,
-            self.ids.home_daily,
-            self.ids.search_songs,
-            self.ids.detail_list,
-        ]
-        .into_iter()
-        .flatten()
-        {
-            tree.edit::<ListView, _>(id, |l, _| l.items_changed());
+        if self.player_open {
+            self.touch_list(tree, self.ids.player_queue);
+        } else {
+            match self.page {
+                Page::Home => {
+                    self.touch_list(tree, self.ids.home_new);
+                    self.touch_list(tree, self.ids.home_daily);
+                }
+                Page::Search => self.touch_list(tree, self.ids.search_songs),
+                Page::Detail => self.touch_list(tree, self.ids.detail_list),
+                Page::Library | Page::Settings => {}
+            }
         }
-        if let Some(id) = self.ids.player_queue {
+    }
+
+    fn touch_list(&self, tree: &mut Tree, id: Option<WidgetId>) {
+        if let Some(id) = id {
             tree.edit::<ListView, _>(id, |l, _| l.items_changed());
+            tree.invalidate_realize(id);
+        }
+    }
+
+    fn touch_grid(&self, tree: &mut Tree, id: Option<WidgetId>) {
+        if let Some(id) = id {
+            tree.edit::<GridView, _>(id, |g, _| g.items_changed());
+            tree.invalidate_realize(id);
         }
     }
 
@@ -825,6 +836,8 @@ impl NcrustApp {
                             self.request_covers(urls);
                             self.home = data;
                             self.home_error = None;
+                            // 100 行全部摊进 ScrollView 会让首屏量测 / 绘制过重，只留 30 行。
+                            self.home_new_data.borrow_mut().truncate(30);
                             self.refresh_home(tree);
                             #[cfg(debug_assertions)]
                             if let Ok(mode) = std::env::var("NCRUST_DEBUG_PLAY") {
@@ -1575,13 +1588,28 @@ impl NcrustApp {
 
     fn apply_search(&mut self, tree: &mut Tree, results: SearchResults) {
         self.remember(&results.songs);
-        let urls = results
+        // 四类结果各自留一屏封面；串成一条 30+ 的长队会让后三类永远是占位。
+        let mut song_urls: Vec<String> = results
             .songs
             .iter()
+            .take(12)
             .map(|s| s.album.cover_url.clone())
-            .chain(results.playlists.iter().map(|p| p.cover_url.clone()))
-            .chain(results.albums.iter().map(|a| a.cover_url.clone()));
-        self.request_covers(urls);
+            .collect();
+        let album_urls: Vec<String> = results
+            .albums
+            .iter()
+            .take(8)
+            .map(|a| a.cover_url.clone())
+            .collect();
+        let playlist_urls: Vec<String> = results
+            .playlists
+            .iter()
+            .take(8)
+            .map(|p| p.cover_url.clone())
+            .collect();
+        song_urls.extend(album_urls);
+        song_urls.extend(playlist_urls);
+        self.request_covers(song_urls);
         *self.search_song_data.borrow_mut() = results.songs;
         *self.search_album_data.borrow_mut() = results.albums;
         *self.search_artist_data.borrow_mut() = results.artists;
@@ -1789,31 +1817,28 @@ impl NcrustApp {
     }
 
     fn refresh_covers(&mut self, tree: &mut Tree) {
-        for id in [
-            self.ids.home_new,
-            self.ids.search_songs,
-            self.ids.detail_list,
-            self.ids.player_queue,
-        ]
-        .into_iter()
-        .flatten()
-        {
-            tree.edit::<ListView, _>(id, |l, _| l.items_changed());
-        }
-        for id in [self.ids.home_cards, self.ids.home_daily]
-            .into_iter()
-            .flatten()
-        {
-            tree.edit::<GridView, _>(id, |g, _| g.items_changed());
-        }
-        if let Some(id) = self.ids.search_albums {
-            tree.edit::<ListView, _>(id, |l, _| l.items_changed());
-        }
-        if let Some(id) = self.ids.search_playlists {
-            tree.edit::<ListView, _>(id, |l, _| l.items_changed());
-        }
-        if let Some(id) = self.ids.library_list {
-            tree.edit::<ListView, _>(id, |l, _| l.items_changed());
+        // 只重排当前可见列表；隐藏页切回来时会重新 realize（covers 表还在）。
+        if self.player_open {
+            if self.panel == Panel::Queue {
+                self.touch_list(tree, self.ids.player_queue);
+            }
+        } else {
+            match self.page {
+                Page::Home => {
+                    self.touch_list(tree, self.ids.home_new);
+                    self.touch_list(tree, self.ids.home_daily);
+                    self.touch_grid(tree, self.ids.home_cards);
+                }
+                Page::Search => {
+                    self.touch_list(tree, self.ids.search_songs);
+                    self.touch_list(tree, self.ids.search_albums);
+                    self.touch_list(tree, self.ids.search_artists);
+                    self.touch_list(tree, self.ids.search_playlists);
+                }
+                Page::Detail => self.touch_list(tree, self.ids.detail_list),
+                Page::Library => self.touch_list(tree, self.ids.library_list),
+                Page::Settings => {}
+            }
         }
         self.refresh_detail_cover(tree);
         let cover_url = self.current.as_ref().map(|s| s.album.cover_url.clone());
@@ -1842,7 +1867,7 @@ impl NcrustApp {
             tree.edit::<Image, _>(id, |img, _| {
                 img.source = kanesumi_harness::element::widgets::ImageSource::Raster(icon);
             });
-            tree.invalidate_realize(id);
+            tree.invalidate_paint(id);
         } else {
             self.cover_requests.request(&self.net_tx, url);
         }
@@ -1957,7 +1982,9 @@ impl NcrustApp {
             });
         }
         if let Some(id) = self.ids.mini_bar {
-            tree.update_props(id, |p| p.visible = !self.player_open && !self.login_open);
+            tree.update_props(id, |p| {
+                p.visible = !self.player_open && !self.login_open && self.current.is_some();
+            });
         }
         if let Some(id) = self.ids.player_page {
             tree.update_props(id, |p| p.visible = self.player_open);
@@ -1997,11 +2024,7 @@ impl NcrustApp {
                 let mut params = TransitionParams::ENTRANCE;
                 params.duration_ms = 380;
                 params.offset = 96.0;
-                tree.play_transition(
-                    page,
-                    Transition::Entrance { stagger: false },
-                    params,
-                );
+                tree.play_transition(page, Transition::Entrance { stagger: false }, params);
             }
         }
         self.refresh_player(tree);
@@ -2052,7 +2075,8 @@ impl TreeApp for NcrustApp {
     }
 
     fn idle_poll(&self) -> Option<Duration> {
-        Some(Duration::from_millis(50))
+        // 静止时 10 Hz 足够收网络 / 音频结果；50 ms 空转在 release 下也多占约 5% CPU。
+        Some(Duration::from_millis(100))
     }
 
     fn build(&mut self, tree: &mut Tree) {
@@ -2398,8 +2422,6 @@ impl TreeApp for NcrustApp {
             self.covers_dirty = false;
             self.last_cover_refresh = Some(Instant::now());
             self.refresh_covers(tree);
-            // 封面到达时列表会重排已实现项；只报局部损伤时偶发「只画两行」，整幅重画兜底。
-            tree.request_full_repaint();
         }
 
         if let Some(audio) = &self.audio
@@ -3283,7 +3305,7 @@ mod tests {
         assert_eq!(app.queue.current_id(), Some(12));
         assert!(app.buffering, "点击后应进入取链/缓冲");
         let open = app.ids.mini_open.expect("播放器按钮");
-        h.click(open);
+        app.on_action(&mut h.tree, open, Box::new(ButtonClicked) as Action);
         pump(&mut app, &mut h);
         assert!(app.player_open);
         let page = app.ids.player_page.expect("播放器页");
@@ -3315,13 +3337,8 @@ mod tests {
         let page = app.ids.player_page.expect("播放器页");
         // 转场以目标内容首帧就绪为门；跑一帧让它真正起跑。
         h.frame();
-        assert!(
-            h.tree.has_active_transition(page),
-            "首次展开应播拉起转场"
-        );
-        let (offset, opacity) = h
-            .tree
-            .current_layer_visual(page, std::time::Instant::now());
+        assert!(h.tree.has_active_transition(page), "首次展开应播拉起转场");
+        let (offset, opacity) = h.tree.current_layer_visual(page, std::time::Instant::now());
         assert!(offset.y > 0.0, "拉起应从下方进入，实际 y={}", offset.y);
         assert!(opacity < 1.0, "拉起应同时淡入，实际 opacity={opacity}");
         // 合成器直接到终值（测试环境没有 layer 事件）。

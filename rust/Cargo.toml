@@ -19,3 +19,11 @@ kanesumi-platform = "0.2.1"
 
 [profile.release]
 lto = "thin"
+
+# 本机日常运行 / 截图都用 debug 构建；未优化时渲染线程会占 40% 以上 CPU。
+# 依赖按 -O2 编，应用本身 -O1，保留调试信息与断言。
+[profile.dev]
+opt-level = 1
+
+[profile.dev.package."*"]
+opt-level = 2

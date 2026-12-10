@@ -102,6 +102,27 @@ rust/
 
 发布构建（`--release`）不包含这些分支。
 
+## 性能
+
+2026-12-10 本机（KDE Plasma / Wayland，Intel ARL 核显，1210×853 窗口）：
+
+| 场景 | 静止首页 | 播放中 |
+|---|---|---|
+| `--release` | 7.5–9% CPU / 122 MB | 7–9% CPU |
+| `debug`（本轮后：应用 `opt-level=1`，依赖 `-O2`） | 7.5–9% CPU / 124 MB | 9% 左右 |
+| 优化前 `debug` | 43–66% CPU | 24–40% |
+
+做过的几件事：
+
+- 封面请求每批最多 32 张（原来详情页一次排 144 首，串行下载把后面全堵住）；
+  搜索四类结果各留一屏。
+- 首页新歌只放 30 行（原来 100 行全部摊进 ScrollView，每行都要量测 / 绘制）。
+- 封面到达只重排**当前可见**的列表，不再把首页 / 搜索 / 详情所有列表一起重跑；
+  封面 `Image` 只 `invalidate_paint`，不再整棵列表 `invalidate_realize`。
+- 去掉每批封面的 `request_full_repaint()`（整窗重绘）；列表改用
+  `invalidate_realize` 兜住「只画前几行」。
+- 静止轮询 50 ms → 100 ms；`Cargo.toml` 给 dev 构建开 `opt-level=1`、依赖 `-O2`。
+
 ## 配置与缓存
 
 - `~/.config/ncrust/settings.json`：强调色 / 主题模式 / 音质 / 音量 / Cookie / 搜索历史，权限 0600。
