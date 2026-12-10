@@ -14,7 +14,7 @@ Ncrust 在同一个仓库里发布多个平台，各平台**版本线独立**。
 | 平台 | 版本 | 所在班次 | 下载 | 日期 |
 |---|---|---|---|---|
 | Android（通用包） | 1.5.0 | [`CrateStack-20261210A`](https://github.com/GuitaristRin/Ncrust/releases/tag/CrateStack-20261210A) | [`ncrust-android-universal-1.5.0.apk`](https://github.com/GuitaristRin/Ncrust/releases/download/CrateStack-20261210A/ncrust-android-universal-1.5.0.apk) | 2026-12-10（草稿） |
-| Windows（UWP，x64） | 1.0.4 | [`CrateStack-20261115A`](https://github.com/GuitaristRin/Ncrust/releases/tag/CrateStack-20261115A) | [`.appinstaller`](https://github.com/GuitaristRin/Ncrust/releases/download/CrateStack-20261115A/ncrust-windows-x86_64-1.0.4.appinstaller) · [`.msix`](https://github.com/GuitaristRin/Ncrust/releases/download/CrateStack-20261115A/ncrust-windows-x86_64-1.0.4.msix) · [`.cer`](https://github.com/GuitaristRin/Ncrust/releases/download/CrateStack-20261115A/ncrust-windows-x86_64-1.0.4.cer) | 2026-11-15 |
+| Windows（UWP，x64） | 1.0.5 | [`CrateStack-20261210A`](https://github.com/GuitaristRin/Ncrust/releases/tag/CrateStack-20261210A) | [`.appinstaller`](https://github.com/GuitaristRin/Ncrust/releases/download/CrateStack-20261210A/ncrust-windows-x86_64-1.0.5.appinstaller) · [`.msix`](https://github.com/GuitaristRin/Ncrust/releases/download/CrateStack-20261210A/ncrust-windows-x86_64-1.0.5.msix) · [`.cer`](https://github.com/GuitaristRin/Ncrust/releases/download/CrateStack-20261210A/ncrust-windows-x86_64-1.0.5.cer) | 2026-12-10（草稿） |
 | Windows Phone（Lumia 950 等） | — | — | — | 计划中 |
 | Linux（x86_64，Wayland） | 0.1.0 | [`CrateStack-20261210A`](https://github.com/GuitaristRin/Ncrust/releases/tag/CrateStack-20261210A) | [`ncrust-linux-x86_64-0.1.0.tar.gz`](https://github.com/GuitaristRin/Ncrust/releases/download/CrateStack-20261210A/ncrust-linux-x86_64-0.1.0.tar.gz) | 2026-12-10（草稿） |
 | macOS | — | — | — | 计划中 |
@@ -25,9 +25,11 @@ Ncrust 在同一个仓库里发布多个平台，各平台**版本线独立**。
 
 > 2026-11-15：班次 `CrateStack-20261115A`（Android 1.4.3 / Windows 1.0.4）已发布。Android 1.4.2 未发布过，1.4.3 包含 1.4.1 之后的全部改动。
 >
-> 2026-12-10：班次 `CrateStack-20261210A` 草稿，装载 **Android 1.5.0** 与 **Linux 0.1.0**。
-> 本班**不含 Windows 资产**（源码版本仍为 1.0.4，未重新打包），Windows 继续使用
-> `CrateStack-20261115A` 的 1.0.4。Linux 是首个对外版本，只提供 x86_64 tar.gz。
+> 2026-12-10：班次 `CrateStack-20261210A` 草稿，装载 **Android 1.5.0**、**Windows 1.0.5** 与
+> **Linux 0.1.0**（首个对外版本）。Windows 1.0.5 覆盖 1.0.4 之后的亚克力播放卡片与独立标题栏层、
+> 睡眠定时器自定义时长、#45 第二轮（凭据落盘可回滚、失效不再删凭据、轮换合并加锁与会话校验）
+> 与播放状态 / 缓冲诊断日志；签名证书与 1.0.4 相同（指纹 `DA20E89D234D8AD5381CBF71BED91D6F7AD9B26D`），
+> 已信任过旧证书的机器无需重新安装 `.cer`。Linux 只提供 x86_64 tar.gz。
 
 本表于 2026-12-10 按 GitHub Releases 核对；2026-12-10 班次为草稿，发布后去掉「草稿」标记。相同版本号的主干源码可能继续变化，具体功能以班次说明与发布资产为准。发布时更新本表。
 
