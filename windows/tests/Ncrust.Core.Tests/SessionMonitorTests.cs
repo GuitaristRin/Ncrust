@@ -83,9 +83,12 @@ public class SessionMonitorTests
         Assert.True(settings.GetBool(SessionMonitor.WasLoggedInKey, false));
     }
 
-    /// <summary>连续两次明确失效才清 cookie —— 这是 #45 的核心判据。</summary>
+    /// <summary>
+    /// 连续两次明确失效也**不再删凭据**（#45 第二轮策略）：服务端真失效时横幅不会自己消失，
+    /// 用户看到的结果与以前一样；但客户端不再自毁凭据，瞬时抖动/风控过后还能自己恢复成 Valid。
+    /// </summary>
     [Fact]
-    public async Task Expired_ConfirmedTwice_ClearsCookieAndCredentialStore()
+    public async Task Expired_ConfirmedTwice_KeepsCookieSoItCanRecover()
     {
         var api = new FakeApi { Account = AccountNull };
         var settings = new FakeSettings();
@@ -101,12 +104,17 @@ public class SessionMonitorTests
         var state = await monitor.RefreshAsync(force: true);
 
         Assert.IsType<SessionState.Expired>(state);
-        Assert.Null(http.Cookie);
-        Assert.Null(credentials.GetCookie());
+        Assert.Equal("MUSIC_U=x", http.Cookie);
+        Assert.Equal("MUSIC_U=x", credentials.GetCookie());
         Assert.True(settings.GetBool(SessionMonitor.WasLoggedInKey, false));
 
         // 「曾登录」标记让界面说得清「登录已失效」而不是「未登录」。
         Assert.True(monitor.HasCredential);
+
+        // 留下来的凭据仍然有效时，状态必须能自己回到 Valid（不需要用户重新登录）。
+        api.Account = AccountValid;
+        api.Vip = VipActive;
+        Assert.IsType<SessionState.Valid>(await monitor.RefreshAsync(force: true));
     }
 
     /// <summary>中途恢复成 Valid 要把失效计数清零，否则「偶发一次失效 + 之后正常」也会被累计清 cookie。</summary>

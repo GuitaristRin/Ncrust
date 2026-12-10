@@ -232,7 +232,13 @@ namespace Ncrust.Core.Account
 
         /// <summary>
         /// 确已失效（<see cref="RefreshAsync"/> 连续确认到阈值，或调用方明确知道凭据已废）：
-        /// 清请求层与凭据库里的失效 cookie（继续携带它没有意义），保留「曾登录」标记与本地音乐库缓存。
+        /// 转 <see cref="SessionState.Expired"/>（界面挂失效横幅 + 重新登录入口），
+        /// **但不再删除持久化的 cookie**。
+        ///
+        /// 为什么不清（GitHub #45 第二轮）：网易回 301 既可能是真失效，也可能是轮换 / 风控期间的
+        /// 瞬时拒绝。旧实现在这里删掉 cookie，等于把「一次抖动」固化成「必须重新登录」；保留凭证
+        /// 则两种情况的用户可见结果都不变（真失效时横幅不会自己消失），但瞬时抖动还有机会被下一次
+        /// 复核复原成 <see cref="SessionState.Valid"/>。只有用户主动退出才清（<see cref="NoteSignedOut"/>）。
         /// </summary>
         public SessionState MarkExpired()
         {
@@ -250,10 +256,7 @@ namespace Ncrust.Core.Account
             _generation++;
             _expiry.Reset();
             _settings.SetBool(WasLoggedInKey, true);
-            _http.Cookie = null;
-            _credentials.ClearCookie();
 
-            // 状态可能已经是「待确认的失效」（单次 301）：那时仍要完成清 cookie，所以不能提前返回。
             if (!(State is SessionState.Expired))
             {
                 SetState(new SessionState.Expired());

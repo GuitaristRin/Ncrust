@@ -99,11 +99,12 @@ namespace Ncrust
         }
 
         /// <summary>
-        /// 请求层是否持有 cookie —— 即「能不能带着登录态发请求」。会话失效时 cookie 已被清掉，
-        /// 所以它同时是「还要不要去请求需登录的接口」的判据。要判断会话是否**有效**（能不能拿到
-        /// 个性化推荐）用 <see cref="IsSessionValid"/>。
+        /// 请求层是否持有登录凭证（cookie 里有非空 <c>MUSIC_U</c>）—— 即「能不能带着登录态发请求」。
+        /// 会话失效时 cookie 有可能已经不含 <c>MUSIC_U</c>，所以还要看 <see cref="IsSessionValid"/>。
+        /// 旧实现只判「cookie 串非空」：未登录时服务端也会下发设备 cookie（<c>NMTID</c> 等），
+        /// 那种串非空却没有登录态，界面会误判成「已登录」（GitHub #45）。
         /// </summary>
-        public static bool IsLoggedIn() => !string.IsNullOrEmpty(Http.Cookie);
+        public static bool IsLoggedIn() => CookieJarStore.HasLoginCredential(Http.Cookie);
 
         /// <summary>会话已确认有效（<see cref="SessionState.Valid"/>）。<c>Unknown</c> 不算。</summary>
         public static bool IsSessionValid => AccountSession.IsValid;
