@@ -95,6 +95,7 @@ namespace Ncrust.Playback
 
             // 到点：先停表再暂停。先暂停的话，暂停过程中抛出的异常会让定时器继续每秒重试。
             Cancel();
+            App.Trace($"sleep timer fired: pausing, playing={PlaybackHost.Engine.IsPlaying}");
             try
             {
                 PlaybackHost.Engine.Pause();
