@@ -1,0 +1,27 @@
+[package]
+name = "ncrust-app"
+description = "Ncrust Linux · Kanesumi 控件与 Wayland 外壳上的客户端"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+
+[[bin]]
+name = "ncrust"
+path = "src/main.rs"
+
+[dependencies]
+ncrust-core = { path = "../ncrust-core" }
+kanesumi-core.workspace = true
+kanesumi-canvas.workspace = true
+kanesumi-controls.workspace = true
+kanesumi-harness.workspace = true
+kanesumi-platform.workspace = true
+log = "0.4"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+ureq = "2.12"
+rodio = { version = "0.19", default-features = true }
+image = { version = "0.25", default-features = false, features = ["jpeg", "png"] }
+qrcode = { version = "0.14", default-features = false }
+rand = "0.8"

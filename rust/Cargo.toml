@@ -1,0 +1,21 @@
+[workspace]
+members = ["ncrust-core", "ncrust-app"]
+resolver = "2"
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+license = "Apache-2.0"
+authors = ["Takahashi Rinta <mc1586182829@outlook.com>"]
+
+# Kanesumi 0.2.1 的发布名单（11 个 crate 同版本，已上 crates.io）。
+# 消费发布版，不依赖同级源码检出：构建只需要网络或本地 registry 缓存。
+[workspace.dependencies]
+kanesumi-core = "0.2.1"
+kanesumi-canvas = "0.2.1"
+kanesumi-controls = "0.2.1"
+kanesumi-harness = "0.2.1"
+kanesumi-platform = "0.2.1"
+
+[profile.release]
+lto = "thin"

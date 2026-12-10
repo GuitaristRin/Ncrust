@@ -26,6 +26,10 @@ keystore.properties
 # Windows 打包产物（windows/tools/release 输出）
 windows/dist/
 
+# Rust 构建产物与本机运行日志
+rust/target/
+rust/docs/*.log
+
 # Benchmark 构建产物、登录态与 pull 下来的性能 trace(个人账号凭证, 禁止入库)
 benchmark/build/
 benchmark/cookie.secret
