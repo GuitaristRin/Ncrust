@@ -62,3 +62,30 @@
 - 不做密码登录（MD5 密码上传、被 8821 拦截概率最高、泄露面最大）。
 - 不用接口刷验证（`frontrisk/verify/getqrcode` 未被证明可用；反复试只会加重风控）。
 - 不在 URL 查询串里带任何凭据。
+
+## 客户端身份矩阵（2026-12 审计，非改动）
+
+排「每隔几天掉登录」时把两端用到的客户端身份列了一遍。结论是**这些身份不是可以合并的重复项**：
+网易的不同通道认不同身份，换掉任何一个都会让那个通道失效（写操作 403 / 取链静默降权 / 上报不入账），
+所以「统一成一个 UA + 一套 os 字段」不是正确的方向。正确的约束是**每个通道内部自洽**。
+
+| 通道 | UA | Cookie 身份字段 | 依据 |
+|---|---|---|---|
+| 登录（WebView / WebView2） | 浏览器真实 UA | 服务端下发的全套（`MUSIC_U` / `__csrf` / `NMTID` / `_ntes_nuid` …） | 登录页自己决定，客户端不干预 |
+| eapi 读（歌单 / 推荐 / 详情） | Windows Chrome 120 | 无（不注入身份） | 读接口不需要身份字段，注入了反而多一层不一致 |
+| eapi 写（歌单增删改） | 同上 | `os=pc`、`appver=3.0.6`、`osver=10.0.19045` + `deviceId`（`ClientIdentity`） | 只带 `MUSIC_U`/`__csrf` 必回 `403 illegal request!` |
+| 取链（`interface3`） | 同上 | 同写通道 | 缺 `os`/`appver` 会被**静默封顶音质**（`code` 仍 200） |
+| 扫码登录（`interfacepc`） | `NeteaseMusicDesktop/3.1.29.205117`（`PC_UA`） | PC 设备字段（`os=pc`、`appver=3.1.17`、`osver=Microsoft-Windows-10-…`） | `type=3` + 这套身份的 unikey 才拿得到 |
+| 播放上报（`clientlog`） | Mac Chrome 124（`OSX_UA`） | `os=osx`、`osver=15.5`、`appver=3.1.10.5100` | 只有这组入账，android / iphone / pc 的同名请求被丢弃（api-enhanced#167） |
+| 喜欢（xeapi） | `XeapiIdentity.userAgent` | `x-os: android`、`x-appver`、`x-osver` | UA / appver / osver / 公钥请求 version 必须同源，不一致会回 524「当前环境异常」 |
+
+两条因此固定下来的规则：
+
+1. **同一通道内四个字段必须同源**：UA、`os`、`appver`、`osver`（xeapi 还要加 `x-appver` / `x-osver`）。
+   历史上 xeapi 出过「UA 9.5.61 + appver 9.1.65 + osver 16 + Android 12 机型」的自相矛盾组合，
+   症状是收藏写入被判 524。
+2. **跨通道不要统一**：把上报改成 `os=pc` 会让听歌打卡全部丢失；把写操作改成 `x-os: android`
+   会 403。想减少身份种类，只能减少**通道**，不能改身份字段。
+
+仍未验证：不同通道身份混用是否会被风控累加成「异常设备」（多端同账号的 `MUSIC_U` 轮换也有同样
+无法取证的问题）。要验证需要真账号且连续多天的对照，客户端单方面推测没有意义。
