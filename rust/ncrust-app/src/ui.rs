@@ -696,22 +696,8 @@ impl NcrustApp {
     }
 
     fn prev_track(&mut self, tree: &mut Tree) {
-        if self.queue.items.is_empty() {
-            return;
-        }
-        let prev = match self.queue.mode {
-            QueueMode::Shuffle => self.queue.shuffle_prev_index(),
-            _ => {
-                let current = self.queue.current.max(0) as usize;
-                Some(if current > 0 {
-                    current - 1
-                } else {
-                    self.queue.items.len() - 1
-                })
-            }
-        };
-        if let Some(index) = prev {
-            self.queue.play_from(index);
+        // SINGLE 返回当前曲（重新从头播）；INFINITY 返回 None；其余按队列规则回绕。
+        if self.queue.previous().is_some() {
             self.start_current(tree);
         }
     }

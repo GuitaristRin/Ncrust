@@ -143,6 +143,7 @@ fn queue_fixtures_match() {
         let current = input["current"].as_i64().unwrap_or(-1) as i32;
         let mut queue = Queue::new(ids(&input["queue"]), current, mode);
         let op = &input["op"];
+        let mut returned = None;
         match s(op, "type").as_str() {
             "insertNext" => queue.insert_next(op["id"].as_u64().unwrap()),
             "append" => queue.append(op["id"].as_u64().unwrap()),
@@ -156,6 +157,8 @@ fn queue_fixtures_match() {
             ),
             "playFrom" => queue.play_from(op["index"].as_u64().unwrap() as usize),
             "replace" => queue.replace(&ids(&op["ids"])),
+            "previous" => returned = queue.previous(),
+            "next" => returned = queue.next_track(),
             other => panic!("未知队列操作 {other}（{id}）"),
         }
         let expect = &case["expect"];
@@ -165,6 +168,13 @@ fn queue_fixtures_match() {
             expect["current"].as_i64().unwrap() as i32,
             "{id} 索引"
         );
+        if expect.get("returned").is_some() {
+            assert_eq!(
+                returned.map(|id| id as i64),
+                expect["returned"].as_i64(),
+                "{id} 返回曲"
+            );
+        }
         if expect["shuffleValid"].as_bool() == Some(true) {
             assert!(queue.shuffle_is_valid(), "{id} 打乱表不合法");
         }

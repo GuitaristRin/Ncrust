@@ -274,16 +274,74 @@ impl Queue {
         self.shuffled.get(self.shuffled_pos).copied()
     }
 
+    /// 下一首（对应 Windows `MoveNext` / Android `playNext`）。
+    ///
+    /// LINE 到队尾返回 None 且不动索引；CYCLE 回绕；SINGLE 返回当前曲；INFINITY 由调用方
+    /// 取相似歌续队，不在本地回绕。
+    pub fn next_track(&mut self) -> Option<u64> {
+        if self.items.is_empty() || self.current < 0 {
+            return None;
+        }
+        let len = self.items.len();
+        let current = self.current as usize;
+        match self.mode {
+            QueueMode::Infinity => None,
+            QueueMode::Single => self.current_id(),
+            QueueMode::Shuffle => {
+                let index = self.shuffle_next_index()?;
+                self.current = index as i32;
+                self.current_id()
+            }
+            QueueMode::Line => {
+                if current + 1 >= len {
+                    None
+                } else {
+                    self.current += 1;
+                    self.current_id()
+                }
+            }
+            QueueMode::Cycle => {
+                self.current = ((current + 1) % len) as i32;
+                self.current_id()
+            }
+        }
+    }
+
+    /// 上一首（对应 Windows `MovePrevious` / Android `playPrevious`）。
+    ///
+    /// INFINITY 不可回退；SINGLE 不动索引、返回当前曲（界面据此 seek 回 0）；SHUFFLE 在打乱表
+    /// 首位时返回 None；其余模式在队首回绕到队尾。
+    pub fn previous(&mut self) -> Option<u64> {
+        if self.items.is_empty() || self.current < 0 {
+            return None;
+        }
+        match self.mode {
+            QueueMode::Infinity => None,
+            QueueMode::Single => self.current_id(),
+            QueueMode::Shuffle => {
+                let index = self.shuffle_prev_index()?;
+                self.current = index as i32;
+                self.current_id()
+            }
+            QueueMode::Cycle | QueueMode::Line => {
+                let len = self.items.len();
+                let current = self.current as usize;
+                self.current = if current > 0 { current - 1 } else { len - 1 } as i32;
+                self.current_id()
+            }
+        }
+    }
+
     /// 打乱模式下取上一首的下标。
     pub fn shuffle_prev_index(&mut self) -> Option<usize> {
         if self.mode != QueueMode::Shuffle || self.shuffled.is_empty() {
             return None;
         }
-        self.shuffled_pos = if self.shuffled_pos == 0 {
-            self.shuffled.len() - 1
-        } else {
-            self.shuffled_pos - 1
-        };
+        // 打乱表首位没有上一首（Windows MovePrevious 同样返回 null），不做回绕。
+        if self.shuffled_pos == 0 {
+            return None;
+        }
+        self.shuffled_pos -= 1;
         self.shuffled.get(self.shuffled_pos).copied()
     }
 
