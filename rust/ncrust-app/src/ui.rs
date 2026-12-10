@@ -18,7 +18,7 @@ use kanesumi_controls::{
     NavigationItemInvoked, NavigationPaneMode, NavigationViewItem, RadioSelectionChanged,
     SelectionMode, SliderValueChanged, TabSelectionChanged, TextChanged,
 };
-use kanesumi_core::{ColorScheme, MetroTheme, Size, ThemeColor};
+use kanesumi_core::{ColorScheme, FontWeight, MetroTheme, Size, TextStyle, ThemeColor};
 use kanesumi_harness::element::widgets::{Border, Image, Label, Stack};
 use kanesumi_harness::element::{Action, Align, Insets, LayoutProps, Tree, WidgetId};
 use kanesumi_harness::{AppConfig, EtherRole, TreeApp};
@@ -116,6 +116,8 @@ struct Ids {
     mini_progress: Option<WidgetId>,
     mini_play: Option<WidgetId>,
     mini_open: Option<WidgetId>,
+    mini_lyrics: Option<WidgetId>,
+    mini_queue: Option<WidgetId>,
     mini_prev: Option<WidgetId>,
     mini_next: Option<WidgetId>,
     // 全屏播放器
@@ -130,8 +132,7 @@ struct Ids {
     player_seek: Option<WidgetId>,
     player_play: Option<WidgetId>,
     player_mode: Option<WidgetId>,
-    player_lyrics_btn: Option<WidgetId>,
-    player_queue_btn: Option<WidgetId>,
+    player_tabs: Option<WidgetId>,
     player_lyrics: Option<WidgetId>,
     player_queue: Option<WidgetId>,
     player_volume: Option<WidgetId>,
@@ -813,12 +814,19 @@ impl NcrustApp {
                             self.home_error = None;
                             self.refresh_home(tree);
                             #[cfg(debug_assertions)]
-                            if std::env::var("NCRUST_DEBUG_PLAY").is_ok() {
+                            if let Ok(mode) = std::env::var("NCRUST_DEBUG_PLAY") {
                                 let ids: Vec<u64> =
                                     self.home_new_data.borrow().iter().map(|s| s.id).collect();
                                 if let Some(id) = ids.first().copied() {
                                     self.play_song(tree, id, ids);
-                                    self.set_player(tree, true);
+                                    if mode != "mini" {
+                                        self.set_player(tree, true);
+                                        if std::env::var("NCRUST_DEBUG_PANEL").as_deref()
+                                            == Ok("queue")
+                                        {
+                                            self.show_panel(tree, Panel::Queue);
+                                        }
+                                    }
                                 }
                             }
                         }
@@ -1397,12 +1405,25 @@ fn artist_list(rows: Artists) -> ListView {
 }
 
 fn lyrics_list(lines: Lines, index: Rc<Cell<usize>>) -> ListView {
+    // 参照 Windows MetroLyricsPanel：当前行 32/42 粗体、其余 22/30；译文 18/24；
+    // 当前行 primary、已唱行 OnSurface、未唱行 OnSurfaceVariant。
     ListView::new(0, move |b, i| {
         let Some(line) = lines.borrow().get(i).cloned() else {
             return;
         };
-        let small = b.theme().typography.body_small;
         let current = i == index.get();
+        let color = if current {
+            ThemeColor::Primary
+        } else if i < index.get() {
+            ThemeColor::OnSurface
+        } else {
+            ThemeColor::OnSurfaceVariant
+        };
+        let style = if current {
+            TextStyle::new(28.0, 36.0, FontWeight::Bold)
+        } else {
+            TextStyle::new(20.0, 28.0, FontWeight::Normal)
+        };
         let col = b.push_with(
             Stack::column().with_spacing(2.0),
             LayoutProps::default().with_grow(1.0),
@@ -1410,27 +1431,21 @@ fn lyrics_list(lines: Lines, index: Rc<Cell<usize>>) -> ListView {
         b.push_into(
             col,
             Label::new(line.text)
-                .style(if current {
-                    b.theme().typography.body_large
-                } else {
-                    b.theme().typography.body
-                })
-                .color(if current {
-                    ThemeColor::Primary
-                } else {
-                    ThemeColor::OnSurface
-                }),
+                .style(style)
+                .color(color)
+                .wrap(Some(2)),
         );
         if !line.translation.is_empty() {
             b.push_into(
                 col,
                 Label::new(line.translation)
-                    .style(small)
-                    .color(ThemeColor::OnSurfaceVariant),
+                    .style(TextStyle::new(16.0, 22.0, FontWeight::Normal))
+                    .color(ThemeColor::OnSurfaceVariant)
+                    .wrap(Some(2)),
             );
         }
     })
-    .with_item_height(52.0)
+    .with_item_height(72.0)
     .with_selection_mode(SelectionMode::None)
 }
 
@@ -1939,9 +1954,30 @@ impl NcrustApp {
         }
     }
 
+    fn show_panel(&mut self, tree: &mut Tree, panel: Panel) {
+        self.panel = panel;
+        if let Some(id) = self.ids.player_lyrics {
+            tree.update_props(id, |p| p.visible = panel == Panel::Lyrics);
+        }
+        if let Some(id) = self.ids.player_queue {
+            tree.update_props(id, |p| p.visible = panel == Panel::Queue);
+        }
+        if let Some(id) = self.ids.player_tabs {
+            tree.edit::<MetroTabRow, _>(id, |tabs, _| {
+                tabs.selected = if panel == Panel::Lyrics { 0 } else { 1 };
+            });
+        }
+        if panel == Panel::Queue {
+            self.refresh_queue(tree);
+        }
+    }
+
     fn set_player(&mut self, tree: &mut Tree, open: bool) {
         self.player_open = open;
         self.sync_pages(tree);
+        if open {
+            self.show_panel(tree, self.panel);
+        }
         self.refresh_player(tree);
     }
 
@@ -2098,6 +2134,15 @@ impl TreeApp for NcrustApp {
                 self.home_tab = (*index).min(2);
                 self.apply_home_tab(tree);
                 self.refresh_home(tree);
+            } else if Some(from) == self.ids.player_tabs {
+                self.show_panel(
+                    tree,
+                    if *index == 0 {
+                        Panel::Lyrics
+                    } else {
+                        Panel::Queue
+                    },
+                );
             } else if Some(from) == self.ids.search_tabs {
                 self.search_kind = match index {
                     1 => SearchKind::Album,
@@ -2239,6 +2284,8 @@ impl TreeApp for NcrustApp {
                 self.prev_track(tree);
             } else if Some(from) == self.ids.mini_next || Some(from) == self.ids.player_next {
                 self.next_track(tree, true);
+            } else if Some(from) == self.ids.player_back {
+                self.set_player(tree, false);
             }
             return;
         }
@@ -2264,8 +2311,14 @@ impl TreeApp for NcrustApp {
             self.cycle_mode(tree);
         } else if Some(from) == self.ids.mini_open {
             self.set_player(tree, true);
-        } else if Some(from) == self.ids.player_back {
-            self.set_player(tree, false);
+        } else if Some(from) == self.ids.mini_lyrics {
+            self.panel = Panel::Lyrics;
+            self.set_player(tree, true);
+            self.show_panel(tree, Panel::Lyrics);
+        } else if Some(from) == self.ids.mini_queue {
+            self.panel = Panel::Queue;
+            self.set_player(tree, true);
+            self.show_panel(tree, Panel::Queue);
         } else if Some(from) == self.ids.login_refresh {
             self.refresh_qr(tree);
         } else if Some(from) == self.ids.login_back {
@@ -2294,23 +2347,6 @@ impl TreeApp for NcrustApp {
         } else if Some(from) == self.ids.detail_play {
             let ids: Vec<u64> = self.detail_data.borrow().iter().map(|s| s.id).collect();
             self.play_context(tree, ids);
-        } else if Some(from) == self.ids.player_lyrics_btn {
-            self.panel = Panel::Lyrics;
-            if let Some(id) = self.ids.player_lyrics {
-                tree.update_props(id, |p| p.visible = true);
-            }
-            if let Some(id) = self.ids.player_queue {
-                tree.update_props(id, |p| p.visible = false);
-            }
-        } else if Some(from) == self.ids.player_queue_btn {
-            self.panel = Panel::Queue;
-            if let Some(id) = self.ids.player_lyrics {
-                tree.update_props(id, |p| p.visible = false);
-            }
-            if let Some(id) = self.ids.player_queue {
-                tree.update_props(id, |p| p.visible = true);
-            }
-            self.refresh_queue(tree);
         }
     }
 
@@ -2369,7 +2405,9 @@ impl TreeApp for NcrustApp {
             self.lyric_index.set(index);
             self.refresh_lyrics(tree);
             if let Some(id) = self.ids.player_lyrics {
-                tree.edit::<ListView, _>(id, |l, _| l.scroll_to(index as f32 * 52.0));
+                tree.edit::<ListView, _>(id, |l, _| {
+                    l.scroll_to((index as f32 * 84.0 - 180.0).max(0.0));
+                });
             }
         }
     }
@@ -2732,6 +2770,7 @@ impl NcrustApp {
     }
 
     fn build_mini_bar(&mut self, tree: &mut Tree, parent: WidgetId) {
+        // Groove 式传输栏：封面 + 标题 / 歌手 + 居中传输键 + 歌词 / 队列 / 展开。
         let bar = tree.insert_with(
             parent,
             Border::new().background(ThemeColor::Surface),
@@ -2742,19 +2781,19 @@ impl NcrustApp {
         let progress = tree.insert_with(
             col,
             MetroProgressBar::new(),
-            LayoutProps::default().with_height(4.0),
+            LayoutProps::default().with_height(3.0),
         );
         self.ids.mini_progress = Some(progress);
         let row = tree.insert_with(
             col,
-            Border::new().padding(Insets::symmetric(8.0, 16.0)),
+            Border::new().padding(Insets::symmetric(16.0, 8.0)),
             grow_stretch(),
         );
         let inner = tree.insert(row, Stack::row().with_spacing(12.0));
         let cover = tree.insert_with(
             inner,
             Image::raster(Icon::default()),
-            LayoutProps::default().with_width(52.0).with_height(52.0),
+            LayoutProps::default().with_width(56.0).with_height(56.0),
         );
         self.ids.mini_cover = Some(cover);
         let text = tree.insert(inner, Stack::column().with_spacing(2.0));
@@ -2787,11 +2826,19 @@ impl NcrustApp {
             MetroIconButton::with_symbol(kanesumi_controls::Symbol::Next, ""),
         );
         self.ids.mini_next = Some(next);
-        let open = tree.insert(inner, MetroButton::new("播放器"));
+        let spacer = tree.insert_with(inner, Border::new(), LayoutProps::default().with_grow(1.0));
+        let _ = spacer;
+        let lyrics = tree.insert(inner, MetroButton::new(self.s().player_lyrics));
+        self.ids.mini_lyrics = Some(lyrics);
+        let queue = tree.insert(inner, MetroButton::new(self.s().player_queue));
+        self.ids.mini_queue = Some(queue);
+        let open = tree.insert(inner, MetroButton::new("展开播放器"));
         self.ids.mini_open = Some(open);
     }
 
     fn build_player(&mut self, tree: &mut Tree, parent: WidgetId) {
+        // 构图参照 Windows PlayerHost 的宽窗口卡片：左右两栏整体居中，左栏 320、右栏 480、间距 64。
+        // 左栏以封面为竖轴（封面 / 标题 / 歌手 / 专辑 / 进度 / 传输 / 音量），右栏固定与左栏同高。
         let page = tree.insert_with(
             parent,
             Border::new().background(ThemeColor::Background),
@@ -2802,32 +2849,34 @@ impl NcrustApp {
                 .with_visible(false),
         );
         self.ids.player_page = Some(page);
-        let col = tree.insert_with(
+        let outer = tree.insert_with(
             page,
             Border::new().padding(Insets::all(PAGE_PAD)),
             stretch(),
         );
-        let col = tree.insert(col, Stack::column().with_spacing(12.0));
-        let top = tree.insert(col, Stack::row().with_spacing(12.0));
-        let back = tree.insert(top, MetroButton::new(self.s().back));
-        self.ids.player_back = Some(back);
-        let label = tree.insert(
+        let col = tree.insert(outer, Stack::column().with_spacing(8.0));
+        let top = tree.insert(col, Stack::row().with_spacing(8.0));
+        let collapse = tree.insert(
             top,
-            Label::new(self.s().now_playing).style(tree.theme().typography.title),
+            MetroIconButton::with_symbol(kanesumi_controls::Symbol::Back, ""),
         );
-        let _ = label;
-        let spacer = tree.insert_with(top, Border::new(), LayoutProps::default().with_grow(1.0));
-        let _ = spacer;
-        let lyrics_btn = tree.insert(top, MetroButton::new(self.s().player_lyrics));
-        self.ids.player_lyrics_btn = Some(lyrics_btn);
-        let queue_btn = tree.insert(top, MetroButton::new(self.s().player_queue));
-        self.ids.player_queue_btn = Some(queue_btn);
+        self.ids.player_back = Some(collapse);
+        let stage_wrap = tree.insert_with(col, Border::new(), grow_stretch());
+        let stage = tree.insert_with(
+            stage_wrap,
+            Stack::row().with_spacing(64.0),
+            LayoutProps::default()
+                .with_h_align(Align::Center)
+                .with_v_align(Align::Center),
+        );
 
-        let main = tree.insert_with(col, Stack::row().with_spacing(24.0), grow_stretch());
+        // 左栏：封面宽度即竖轴。
         let left = tree.insert_with(
-            main,
-            Stack::column().with_spacing(6.0),
-            LayoutProps::default().with_width(340.0),
+            stage,
+            Stack::column().with_spacing(4.0),
+            LayoutProps::default()
+                .with_width(320.0)
+                .with_h_align(Align::Start),
         );
         let cover = tree.insert_with(
             left,
@@ -2835,65 +2884,88 @@ impl NcrustApp {
             LayoutProps::default().with_width(320.0).with_height(320.0),
         );
         self.ids.player_cover = Some(cover);
-        let title = tree.insert(
+        let info = tree.insert_with(
             left,
-            Label::new("").style(tree.theme().typography.title_large),
+            Stack::column().with_spacing(2.0),
+            LayoutProps::default()
+                .with_margin(Insets::new(0.0, 20.0, 0.0, 0.0))
+                .with_width(320.0),
+        );
+        let title = tree.insert(
+            info,
+            Label::new("")
+                .style(TextStyle::new(20.0, 26.0, FontWeight::Semibold))
+                .wrap(Some(1)),
         );
         self.ids.player_title = Some(title);
         let artist = tree.insert(
-            left,
+            info,
             Label::new("")
-                .style(tree.theme().typography.body)
-                .color(ThemeColor::OnSurfaceVariant),
+                .style(TextStyle::new(15.0, 22.0, FontWeight::Normal))
+                .color(ThemeColor::Primary),
         );
         self.ids.player_artist = Some(artist);
         let album = tree.insert(
-            left,
+            info,
             Label::new("")
-                .style(tree.theme().typography.body_small)
+                .style(TextStyle::new(13.0, 18.0, FontWeight::Normal))
                 .color(ThemeColor::OnSurfaceVariant),
         );
         self.ids.player_album = Some(album);
         let note = tree.insert(
-            left,
+            info,
             Label::new("")
-                .style(tree.theme().typography.body_small)
-                .color(ThemeColor::Primary),
+                .style(TextStyle::new(12.0, 16.0, FontWeight::Normal))
+                .color(ThemeColor::Primary)
+                .wrap(Some(2)),
         );
         self.ids.player_note = Some(note);
 
-        let right = tree.insert_with(main, Stack::column().with_spacing(8.0), grow_stretch());
-        let lyrics = lyrics_list(self.lyrics_data.clone(), self.lyric_index.clone());
-        let lyrics_id = tree.insert_with(right, lyrics, grow_stretch());
-        self.ids.player_lyrics = Some(lyrics_id);
-        let queue = queue_list(self.queue_data.clone(), self.now_id.clone());
-        let queue_id = tree.insert_with(right, queue, grow_stretch());
-        tree.update_props(queue_id, |p| p.visible = false);
-        self.ids.player_queue = Some(queue_id);
-
-        let seek_row = tree.insert(col, Stack::row().with_spacing(12.0));
+        let seek = tree.insert_with(
+            left,
+            MetroSlider::new().with_range(0.0, 1.0),
+            LayoutProps::default()
+                .with_width(320.0)
+                .with_margin(Insets::new(0.0, 12.0, 0.0, 0.0)),
+        );
+        self.ids.player_seek = Some(seek);
+        let times = tree.insert_with(
+            left,
+            Stack::row().with_spacing(8.0),
+            LayoutProps::default().with_width(320.0),
+        );
         let pos = tree.insert(
-            seek_row,
+            times,
             Label::new("00:00")
-                .style(tree.theme().typography.body_small)
+                .style(TextStyle::new(12.0, 16.0, FontWeight::Normal))
                 .color(ThemeColor::OnSurfaceVariant),
         );
         self.ids.player_pos = Some(pos);
-        let seek = tree.insert_with(
-            seek_row,
-            MetroSlider::new().with_range(0.0, 1.0),
-            LayoutProps::default().with_width(520.0).with_grow(1.0),
-        );
-        self.ids.player_seek = Some(seek);
+        let gap = tree.insert_with(times, Border::new(), LayoutProps::default().with_grow(1.0));
+        let _ = gap;
         let dur = tree.insert(
-            seek_row,
+            times,
             Label::new("00:00")
-                .style(tree.theme().typography.body_small)
+                .style(TextStyle::new(12.0, 16.0, FontWeight::Normal))
                 .color(ThemeColor::OnSurfaceVariant),
         );
         self.ids.player_dur = Some(dur);
 
-        let controls = tree.insert(col, Stack::row().with_spacing(12.0));
+        let controls = tree.insert_with(
+            left,
+            Stack::row().with_spacing(8.0),
+            LayoutProps::default()
+                .with_width(320.0)
+                .with_margin(Insets::new(0.0, 8.0, 0.0, 0.0)),
+        );
+        let mode = tree.insert(controls, MetroButton::new(mode_label(self.queue.mode)));
+        self.ids.player_mode = Some(mode);
+        let gap = tree.insert_with(
+            controls,
+            Border::new(),
+            LayoutProps::default().with_grow(1.0),
+        );
+        let _ = gap;
         let prev = tree.insert(
             controls,
             MetroIconButton::with_symbol(kanesumi_controls::Symbol::Previous, ""),
@@ -2909,29 +2981,51 @@ impl NcrustApp {
             MetroIconButton::with_symbol(kanesumi_controls::Symbol::Next, ""),
         );
         self.ids.player_next = Some(next);
-        let mode = tree.insert(controls, MetroButton::new(mode_label(self.queue.mode)));
-        self.ids.player_mode = Some(mode);
-        let spacer = tree.insert_with(
-            controls,
-            Border::new(),
-            LayoutProps::default().with_grow(1.0),
+
+        let volume_row = tree.insert_with(
+            left,
+            Stack::row().with_spacing(8.0),
+            LayoutProps::default()
+                .with_width(320.0)
+                .with_margin(Insets::new(0.0, 8.0, 0.0, 0.0)),
         );
-        let _ = spacer;
         let volume_label = tree.insert(
-            controls,
+            volume_row,
             Label::new(self.s().volume)
-                .style(tree.theme().typography.body_small)
+                .style(TextStyle::new(12.0, 16.0, FontWeight::Normal))
                 .color(ThemeColor::OnSurfaceVariant),
         );
         let _ = volume_label;
         let volume = tree.insert_with(
-            controls,
+            volume_row,
             MetroSlider::new().with_range(0.0, 1.0),
-            LayoutProps::default().with_width(140.0),
+            LayoutProps::default().with_width(200.0).with_grow(1.0),
         );
         tree.edit::<MetroSlider, _>(volume, |s, _| s.value = self.settings.volume() as f64);
         self.ids.player_volume = Some(volume);
-        tree.update_props(page, |p| p.visible = false);
+
+        // 右栏：歌词 / 队列，与左栏等高。
+        let right = tree.insert_with(
+            stage,
+            Stack::column().with_spacing(4.0),
+            LayoutProps::default().with_width(480.0).with_height(556.0),
+        );
+        let mut tabs = MetroTabRow::new(vec![
+            MetroTab::new(self.s().player_lyrics),
+            MetroTab::new(self.s().player_queue),
+        ]);
+        tabs.compact = true;
+        tabs.header_height = 44.0;
+        let tabs_id = tree.insert_with(right, tabs, LayoutProps::default().with_width(560.0));
+        self.ids.player_tabs = Some(tabs_id);
+        let lyrics = lyrics_list(self.lyrics_data.clone(), self.lyric_index.clone());
+        let lyrics_id = tree.insert_with(right, lyrics, grow_stretch());
+        self.ids.player_lyrics = Some(lyrics_id);
+        let queue = queue_list(self.queue_data.clone(), self.now_id.clone());
+        let queue_id = tree.insert_with(right, queue, grow_stretch());
+        tree.update_props(queue_id, |p| p.visible = false);
+        self.ids.player_queue = Some(queue_id);
+        self.panel = Panel::Lyrics;
     }
 
     fn build_login(&mut self, tree: &mut Tree, parent: WidgetId) {
