@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.Linq;
 using System.Net;
 using System.Net.Http;
 using System.Net.Http.Headers;
@@ -60,8 +61,36 @@ namespace Ncrust.Core.Net
         private readonly HttpClient _client;
         private readonly bool _ownsHandler;
 
+        /// <summary>保护 <see cref="_cookie"/> 的「读 → 合并 → 写回」，见 <see cref="Cookie"/>。</summary>
+        private readonly object _cookieGate = new object();
+
+        private string? _cookie;
+
         /// <summary>当前登录 Cookie 原串。未登录时为 null。</summary>
-        public string? Cookie { get; set; }
+        /// <remarks>
+        /// 读写都要过 <see cref="_cookieGate"/>：轮换是「读当前串 → 合并 → 写回」的复合操作，
+        /// 而 <see cref="SendAsync"/> 可能同时在多个请求线程上跑。旧实现是无锁的自动属性，
+        /// 两个响应交错时后到的旧值会把新值盖回去，下一次请求就带着已经作废的 <c>MUSIC_U</c>
+        /// 出去——服务端回 301，用户看到的就是「莫名掉登录」。
+        /// </remarks>
+        public string? Cookie
+        {
+            get
+            {
+                lock (_cookieGate)
+                {
+                    return _cookie;
+                }
+            }
+
+            set
+            {
+                lock (_cookieGate)
+                {
+                    _cookie = value;
+                }
+            }
+        }
 
         /// <summary>
         /// 服务端通过 <c>Set-Cookie</c> 轮换/删除登录态字段后触发，参数是合并后的完整 cookie 串
@@ -142,24 +171,52 @@ namespace Ncrust.Core.Net
                     return;
                 }
 
-                var merged = CookieJarStore.Merge(Cookie, host, values);
-                if (merged == null || !CookieJarStore.ShouldPersist(Cookie, merged))
+                // 这次请求发出去时带的是哪一份 cookie：用来判断响应还属不属于当前登录会话。
+                var requestCookie = ReadRequestCookie(response.RequestMessage);
+
+                string? merged;
+                lock (_cookieGate)
                 {
-                    return;
+                    // 请求发出后用户可能已经重新登录 / 已经轮换过一次：那份响应里的轮换字段属于
+                    // **上一个会话**，合并进来就是把作废的 MUSIC_U 写回去，下一次请求直接 301。
+                    if (!CookieJarStore.SameLoginSession(requestCookie, _cookie))
+                    {
+                        return;
+                    }
+
+                    merged = CookieJarStore.Merge(_cookie, host, values);
+                    if (merged == null || !CookieJarStore.ShouldPersist(_cookie, merged))
+                    {
+                        return;
+                    }
+
+                    if (merged == _cookie)
+                    {
+                        return;
+                    }
+
+                    _cookie = merged;
                 }
 
-                if (merged == Cookie)
-                {
-                    return;
-                }
-
-                Cookie = merged;
                 CookieRotated?.Invoke(merged);
             }
             catch
             {
                 // 解析 / 订阅方抛错都不能影响这次请求本身：cookie 保持原样，下一次响应还有机会。
             }
+        }
+
+        /// <summary>请求头里带的 <c>Cookie</c> 快照；拿不到时返回 null（按「不是同一会话」处理更保守）。</summary>
+        private static string? ReadRequestCookie(HttpRequestMessage? request)
+        {
+            if (request == null)
+            {
+                return null;
+            }
+
+            return request.Headers.TryGetValues("Cookie", out var values)
+                ? values.FirstOrDefault()
+                : null;
         }
 
         /// <summary>eapi POST。<paramref name="useInterface"/> 为 true 时打到 interface3（取歌曲 URL 用）。</summary>
