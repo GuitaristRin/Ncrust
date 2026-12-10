@@ -278,11 +278,17 @@ object PlaylistEditApi {
     var lastError: PlaylistWriteResult? = null
         private set
 
-    private suspend fun write(path: String, payload: Map<String, String>, cookie: String? = RetrofitClient.getCookie()): PlaylistWriteResult =
-        PlaylistWriteGate.run {
+    private suspend fun write(path: String, payload: Map<String, String>, cookie: String? = RetrofitClient.getCookie()): PlaylistWriteResult {
+        // 记下发请求这一刻的登录态代数（不是 cookie 串）：判断「等限速期间有没有换账号」。
+        // 以前比的是整串 cookie，而 `MUSIC_U` 轮换本身就会改串 —— 一次正常的凭证续期会被
+        // 当成换账号，写入被中止并报 301（issue #45）。
+        val epoch = RetrofitClient.sessionEpoch()
+        return PlaylistWriteGate.run {
             withContext(Dispatchers.IO) {
                 // 排队限速期间可能退出登录，不能在等待结束后继续提交旧账号写入。
-                if (cookie != RetrofitClient.getCookie()) return@withContext PlaylistWriteResult.Failure(301, "account changed")
+                if (epoch != RetrofitClient.sessionEpoch()) {
+                    return@withContext PlaylistWriteResult.Failure(301, "account changed")
+                }
                 val body = payload.toMutableMap()
                 // csrf_token 服务端不校验值，但带上最稳；身份 cookie 与它缺一不可，
                 // 否则 403 illegal request!（实测：只带原 cookie 必 403）。
@@ -295,7 +301,8 @@ object PlaylistEditApi {
                         body,
                         cookieOverride = ClientIdentity.withIdentity(cookie),
                     ).use { response -> parseWriteResponse(response.code, response.body?.string()) }
-                    if (cookie == RetrofitClient.getCookie()) SessionMonitor.reportApiCode(result.businessCode)
+                    // 同一登录态才上报业务码：换账号后的旧响应不能污染新账号的会话判定。
+                    if (epoch == RetrofitClient.sessionEpoch()) SessionMonitor.reportApiCode(result.businessCode)
                     result
                 } catch (e: IOException) {
                     Log.w(TAG, "write " + path + " failed", e)
@@ -303,6 +310,7 @@ object PlaylistEditApi {
                 }
             }
         }
+    }
 
     /**
      * 业务码 → 结果。纯函数，便于单测覆盖（写端点在真机上才跑）。

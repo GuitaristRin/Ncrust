@@ -56,6 +56,8 @@ object RetrofitClient {
     // 登录 / 退出在 UI 线程上替换整个 cookie。读路径用 @Volatile 保证可见性。
     private val cookieLock = Any()
     @Volatile private var currentCookie: String? = null
+    // 登录态代数，见 sessionEpoch()。轮换不改它，只有登录 / 退出才自增。
+    @Volatile private var loginEpoch: Int = 0
     // 响应侧轮换要落盘：init 之后持有 applicationContext；未 init（预热 / 单测）时只改内存。
     @Volatile private var cookieContext: Context? = null
 
@@ -68,13 +70,26 @@ object RetrofitClient {
     }
 
     fun updateCookie(cookie: String?) {
-        synchronized(cookieLock) { currentCookie = cookie }
+        synchronized(cookieLock) {
+            currentCookie = cookie
+            // 换登录态（登录 / 退出）才算「换账号」；响应侧轮换（applySetCookies）刻意不动这个计数。
+            loginEpoch++
+        }
         com.takahashirinta.ncrust.playlist.PlaylistManager.accountChanged()
         // 换登录态后旧的内存会话不再属于当前 cookie，清掉重取。
         XeapiState.clearSession()
     }
 
     fun getCookie(): String? = currentCookie
+
+    /**
+     * 登录态代数：只在**换账号**（登录 / 退出）时自增，`MUSIC_U` 轮换不增。
+     *
+     * 调用方在请求发出前记下它，回来后比对，就能分辨「旧账号的响应」与「同一个会话里的轮换」。
+     * 以前这类判断用的是「整串 cookie 相等」——轮换会改串，于是把一次正常的凭证续期误判成
+     * 换账号：歌单写入被中止并报 301，`SessionMonitor` 也漏掉真正该报的失效码（issue #45）。
+     */
+    fun sessionEpoch(): Int = loginEpoch
 
     private val plainClient: OkHttpClient by lazy {
         OkHttpClient.Builder()

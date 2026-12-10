@@ -8,15 +8,23 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
 
-/** 所有请求显式绑定同一凭证；换账号后旧响应不能改变新账号的会话状态。 */
+/**
+ * 所有请求显式绑定同一凭证；换账号后旧响应不能改变新账号的会话状态。
+ *
+ * 「有没有换账号」用 [RetrofitClient.sessionEpoch] 判断，不比整串 cookie：`MUSIC_U` 轮换会
+ * 改串但不换账号，拿串相等当判据会把一次正常续期后的响应当成旧账号，漏报真正该报的失效码
+ * （issue #45）。
+ */
 class PlaylistReadApi(private val cookie: String) {
+    private val epoch: Int = RetrofitClient.sessionEpoch()
+
     private suspend fun read(path: String, payload: Map<String, String>): JSONObject = withContext(Dispatchers.IO) {
         RetrofitClient.eapiPost(path, payload, cookieOverride = ClientIdentity.withIdentity(cookie)).use { response ->
             if (!response.isSuccessful) throw PlaylistRequestException(PlaylistProblem.NETWORK)
             val body = response.body?.string() ?: throw PlaylistRequestException(PlaylistProblem.NETWORK)
             val json = JSONObject(body)
             val code = json.optInt("code", -1)
-            if (cookie == RetrofitClient.getCookie()) SessionMonitor.reportApiCode(code)
+            if (epoch == RetrofitClient.sessionEpoch()) SessionMonitor.reportApiCode(code)
             if (code != 200) throw PlaylistRequestException(when (code) {
                 301 -> PlaylistProblem.LOGIN
                 401, 403 -> PlaylistProblem.PERMISSION
