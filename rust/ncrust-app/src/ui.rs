@@ -20,7 +20,9 @@ use kanesumi_controls::{
 };
 use kanesumi_core::{ColorScheme, FontWeight, MetroTheme, Size, TextStyle, ThemeColor};
 use kanesumi_harness::element::widgets::{Border, Image, Label, Stack};
-use kanesumi_harness::element::{Action, Align, Insets, LayoutProps, Tree, WidgetId};
+use kanesumi_harness::element::{
+    Action, Align, Insets, LayoutProps, Transition, TransitionParams, Tree, WidgetId,
+};
 use kanesumi_harness::{AppConfig, EtherRole, TreeApp};
 
 use ncrust_core::SearchKind;
@@ -1400,6 +1402,7 @@ fn album_list(rows: Albums, covers: Covers) -> ListView {
         );
     })
     .with_item_height(64.0)
+    .with_entrance(false)
     .with_selection_mode(SelectionMode::None)
 }
 
@@ -1495,6 +1498,7 @@ fn queue_list(rows: Songs, now: Rc<Cell<u64>>) -> ListView {
         );
     })
     .with_item_height(56.0)
+    .with_entrance(false)
     .with_selection_mode(SelectionMode::None)
 }
 
@@ -1982,10 +1986,23 @@ impl NcrustApp {
     }
 
     fn set_player(&mut self, tree: &mut Tree, open: bool) {
+        let was_open = self.player_open;
         self.player_open = open;
         self.sync_pages(tree);
         if open {
             self.show_panel(tree, self.panel);
+            if !was_open && let Some(page) = self.ids.player_page {
+                // 拉起：整页从下方 96px 滑入 + 淡入（Windows 播放器卡片的 Progress 0→1）。
+                // 只在此处播；歌词行切换不再重放入场（列表已关 entrance）。
+                let mut params = TransitionParams::ENTRANCE;
+                params.duration_ms = 380;
+                params.offset = 96.0;
+                tree.play_transition(
+                    page,
+                    Transition::Entrance { stagger: false },
+                    params,
+                );
+            }
         }
         self.refresh_player(tree);
     }
@@ -3156,7 +3173,7 @@ impl NcrustApp {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use kanesumi_controls::NavigationItemInvoked;
+    use kanesumi_controls::{ButtonClicked, NavigationItemInvoked};
     use kanesumi_harness::element::testing::TestHarness;
     use ncrust_core::models::AlbumRef;
 
@@ -3288,6 +3305,70 @@ mod tests {
         assert!(h.tree.props(detail).unwrap().visible);
         let nav = app.ids.nav.expect("导航");
         assert!(h.tree.get::<MetroNavigationView>(nav).unwrap().back_visible);
+    }
+
+    #[test]
+    fn opening_player_plays_pull_up_only_when_closed() {
+        let (mut app, mut h) = harness();
+        let open = app.ids.mini_open.expect("播放器按钮");
+        app.on_action(&mut h.tree, open, Box::new(ButtonClicked) as Action);
+        let page = app.ids.player_page.expect("播放器页");
+        // 转场以目标内容首帧就绪为门；跑一帧让它真正起跑。
+        h.frame();
+        assert!(
+            h.tree.has_active_transition(page),
+            "首次展开应播拉起转场"
+        );
+        let (offset, opacity) = h
+            .tree
+            .current_layer_visual(page, std::time::Instant::now());
+        assert!(offset.y > 0.0, "拉起应从下方进入，实际 y={}", offset.y);
+        assert!(opacity < 1.0, "拉起应同时淡入，实际 opacity={opacity}");
+        // 合成器直接到终值（测试环境没有 layer 事件）。
+        h.tree.on_layer_unsupported();
+        assert!(!h.tree.has_active_transition(page));
+        app.set_player(&mut h.tree, true);
+        h.frame();
+        assert!(
+            !h.tree.has_active_transition(page),
+            "已经展开时再次 set_player(true) 不应重播拉起"
+        );
+        app.set_player(&mut h.tree, false);
+        app.set_player(&mut h.tree, true);
+        h.frame();
+        assert!(
+            h.tree.has_active_transition(page),
+            "收起后再展开应重新播拉起"
+        );
+    }
+
+    #[test]
+    fn lyric_line_change_does_not_replay_entrance() {
+        let (mut app, mut h) = harness();
+        let open = app.ids.mini_open.expect("播放器按钮");
+        app.on_action(&mut h.tree, open, Box::new(ButtonClicked) as Action);
+        h.settle();
+        *app.lyrics_data.borrow_mut() = vec![
+            LrcLine {
+                time_ms: 0,
+                text: "第一行".into(),
+                translation: String::new(),
+            },
+            LrcLine {
+                time_ms: 1000,
+                text: "第二行".into(),
+                translation: String::new(),
+            },
+        ];
+        app.refresh_lyrics(&mut h.tree);
+        h.settle();
+        let list = app.ids.player_lyrics.expect("歌词列表");
+        app.lyric_index.set(1);
+        app.refresh_lyrics(&mut h.tree);
+        assert!(
+            !h.tree.has_active_transition(list),
+            "切歌词行不应重放入场动画"
+        );
     }
 
     #[test]
