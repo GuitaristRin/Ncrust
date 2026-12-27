@@ -14,13 +14,13 @@ Ncrust 已成长为包含 Android（`app/`）、Windows（`windows/`）、Linux�
 
 本仓库采用「**上游只读 Skill 层 + Ncrust 治理定制层**」的两层分离架构：
 
-1. **精选 6 个通用 Skill 原版落盘至 `.agents/skills/`**：引入 `agent-notes`、`bug-record`、`code-review`、`git-workflow`、`project-docs`、`stable-tests`（对应通用规范库的 `universal` 预设）。不引入 `database-standards`（Ncrust 无数据库）、云端 `ops-runbook`（纯客户端项目无服务端部署运维）和 `release-notes`（Ncrust 已有独立的多平台 `CrateStack-*` 滚动班次体系，规范见 [docs/RELEASES.md](../../../../docs/RELEASES.md)）。
-2. **保持 `.agents/skills/` 原版只读边界**：上述 6 个目录及其内置 `.mjs` 脚本不做本地魔改。上游通用规范库更新后，通过单向覆盖同步命令只刷新这 6 个目录，不会覆盖根 `AGENTS.md` 或 `.github/` 中的任何项目定制：
+1. **精选 6 个通用 Skill 原版落盘至 `.agents/skills/`**：引入 `agent-notes`、`bug-record`、`code-review`、`git-workflow`、`project-docs`、`stable-tests`（接入时对应通用规范库的 `universal` 预设）。不引入 `database-standards`（Ncrust 无数据库）、云端 `ops-runbook`（纯客户端项目无服务端部署运维）和 `release-notes`（Ncrust 已有独立的多平台 `CrateStack-*` 滚动班次体系，规范见 [docs/RELEASES.md](../../../../docs/RELEASES.md)）。
+2. **保持 `.agents/skills/` 原版只读边界**：上述 6 个目录及其内置 `.mjs` 脚本不做本地魔改。上游通用规范库更新后，通过单向覆盖同步命令**显式指定这 6 个 Skill**（不使用动态 `--preset`，防止上游预设增减时静默引入未审查目录），仅刷新这 6 个目录而不触碰根 `AGENTS.md` 或 `.github/` 中的项目定制：
 
    ```powershell
    node <myskills-repo>/scripts/init-project.mjs `
      --target <ncrust-repo> `
-     --preset universal `
+     --skills agent-notes,bug-record,code-review,git-workflow,project-docs,stable-tests `
      --no-agents-md `
      --force
    ```
