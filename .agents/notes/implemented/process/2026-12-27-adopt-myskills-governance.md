@@ -29,7 +29,7 @@ Ncrust 已成长为包含 Android（`app/`）、Windows（`windows/`）、Linux�
    - 根目录 [AGENTS.md](../../../../AGENTS.md) 保留原有 350 行技术架构、Monorepo scope 与 `CrateStack-*` 发布规范，在顶部增量加入「任务路由」「协作与交付红线（Issue / PR / 安全）」「最小验证矩阵」。其中明确说明：**本地按逻辑单元主动 commit 延续本仓原约定**（覆盖 `git-workflow` 默认的本地 commit 询问条款），而远端 `git push`、新建/更新 PR、对外发 Issue 与 `/claim` 评论均须确认目标仓库 `GuitaristRin/Ncrust` 与分支 `master`；审查时 PR 未关联 Issue 或未见认领记录按 P2 报告，不阻塞外部贡献者。
    - `.github/` 模板（[pull_request_template.md](../../../../.github/pull_request_template.md)、双语多平台 Issue 表单、[review-prompt.md](../../../../.github/ai-pr-review/review-prompt.md)）清除与客户端无关的数据库迁移与 `preview` 分支文案，替换为 `spec/` 先行、网易 `MUSIC_U` Cookie / 签名私钥脱敏、五端平台选择与各端硬红线核对。
    - [docs/bug-records/AGENTS.md](../../../../docs/bug-records/AGENTS.md) 补充面向多平台线的缺陷编号约定（通用 `BUG-XX`，或按端细分 `A-XX` / `W-XX` / `L-XX` / `M-XX` / `X-XX`）。
-   - [.editorconfig](../../../../.editorconfig) 覆盖仓库实际语言（Kotlin / Java / C# / XAML / Rust / C++ / Go / PowerShell / Markdown），[SECURITY.md](../../../../SECURITY.md) 补充 Cookie 与签名私钥私密报告说明，[.gitignore](../../../../.gitignore) 忽略 `.artifacts/` 防止本地决策看板产物被误提交。
+   - [SECURITY.md](../../../../SECURITY.md) 补充 Cookie 与签名私钥私密报告说明，[.gitignore](../../../../.gitignore) 忽略 `.artifacts/` 防止本地决策看板产物被误提交（不引入全局 `.editorconfig`，避免与现有各平台 IDE 习惯或 Windows 行尾配置产生摩擦）。
 4. **暂不引入 GitHub Actions 工作流与既有基线防误报处理**：
    - 本仓库目前尚未建立编译/单测 CI 与分支保护 Ruleset，暂不引入笔记校验、文档链接校验与 GitHub Pages 看板部署等 GitHub Actions 工作流（`.github/workflows/...`），避免代码 CI 缺失时反先为每次 PR 附加文档类云端检查；校验脚本均保留在 `.agents/skills/` 中，由开发者与 AI 助手在本地提交/提审前运行。
    - `verify-test-stability.mjs` 默认只扫描 Git diff 新增行与未跟踪测试文件（且目前仅自动解析 TS / Java / Rust / Swift / Go）。接入时基线全量扫描（`--all`）检出存量 `rust/ncrust-app/tests/audio_smoke.rs` 有 3 处 `thread::sleep`，本治理变更不顺手改动业务测试源码；Android（Kotlin）与 Windows（C#）测试在脚本支持前按 `stable-tests` 红线人工自查。
@@ -82,6 +82,5 @@ Ncrust 已成长为包含 Android（`app/`）、Windows（`windows/`）、Linux�
 - `.agents/notes/`
 - `docs/bug-records/`
 - `.github/`
-- `.editorconfig`
 - `SECURITY.md`
 - `.gitignore`
