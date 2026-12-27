@@ -1,0 +1,72 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Project API",
+    "description": "REST 接口契约模板。新增模块时复制为 openapi-{module}.json，再补充 paths 与按需的 schema。",
+    "version": "0.1.0"
+  },
+  "servers": [
+    {
+      "url": "http://localhost:8080",
+      "description": "本地开发环境"
+    },
+    {
+      "url": "https://{host}",
+      "description": "部署环境；host 替换为实际域名",
+      "variables": {
+        "host": {
+          "default": "example.com",
+          "description": "替换为实际域名；示例值不指向真实服务"
+        }
+      }
+    }
+  ],
+  "tags": [],
+  "paths": {},
+  "components": {
+    "schemas": {
+      "ApiResponse": {
+        "type": "object",
+        "description": "统一响应信封",
+        "required": ["code", "message"],
+        "properties": {
+          "code": {
+            "type": "integer",
+            "description": "业务状态码；0 表示成功"
+          },
+          "message": {
+            "type": "string",
+            "description": "面向调用方的可执行提示，不包含内部堆栈或敏感值"
+          },
+          "data": {
+            "description": "业务载荷，按具体接口定义；OpenAPI 3.1 使用 type 数组表达可空，不再使用 nullable"
+          }
+        }
+      },
+      "Error": {
+        "type": "object",
+        "required": ["code", "message"],
+        "properties": {
+          "code": {
+            "type": "integer",
+            "description": "错误码"
+          },
+          "message": {
+            "type": "string",
+            "description": "脱敏后的错误说明"
+          }
+        }
+      }
+    },
+    "securitySchemes": {
+      "bearerAuth": {
+        "type": "http",
+        "scheme": "bearer",
+        "bearerFormat": "JWT"
+      }
+    }
+  },
+  "security": [
+    { "bearerAuth": [] }
+  ]
+}

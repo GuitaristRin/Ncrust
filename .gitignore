@@ -39,3 +39,6 @@ benchmark/output/
 CLAUDE.md
 # 本地 agent 状态（Claude Code 的 worktrees / 本机设置），不入库
 .claude/
+
+# 本地生成的只读工程决策看板等临时产物，不入库
+.artifacts/

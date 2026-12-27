@@ -1,0 +1,30 @@
+# 校验 Markdown 相对链接与受检仓库路径引用是否真实存在。
+# 刻意不加 paths 过滤，保证作为 required check 时每次 PR 都能稳定上报状态。
+name: Verify Docs Links
+
+on:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: verify-docs-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    name: Verify Docs Links
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Verify docs links
+        run: node .agents/skills/project-docs/scripts/check-docs-links.mjs

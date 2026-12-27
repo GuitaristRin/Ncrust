@@ -1,0 +1,102 @@
+name: Bug report / 问题报告
+description: Report a reproducible problem / 报告可复现的问题
+title: "[Bug] "
+labels:
+  - bug
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting a problem. Please provide minimal reproducible details.
+        感谢反馈问题，请尽量提供最小可复现信息（请勿粘贴真实 Cookie、账号凭据或隐私数据）。
+
+  - type: markdown
+    attributes:
+      value: |
+        Planning to fix this yourself? Comment `/claim` below before starting.
+        准备亲自修复这个问题？开工前先在下方评论 `/claim` 认领，避免与他人重复劳动。
+
+  - type: dropdown
+    id: platform
+    attributes:
+      label: Platform / 平台线
+      options:
+        - "Android (app/)"
+        - "Windows UWP (windows/)"
+        - "Linux Rust (rust/)"
+        - "Lumia 950 (lumia/)"
+        - "Walkman Android 4 (walkman/)"
+        - "Cross-platform Spec (spec/)"
+        - "Other / 其他"
+    validations:
+      required: true
+
+  - type: input
+    id: version
+    attributes:
+      label: Version or Commit / 版本或提交号
+      description: Include the release version, CrateStack train, or commit SHA. / 请填写发布版本、CrateStack 班次或 commit SHA。
+      placeholder: "e.g. Android 1.5.0 / Windows 1.0.5 / Linux 0.1.0 (CrateStack-20261210A) or abc1234"
+    validations:
+      required: true
+
+  - type: dropdown
+    id: priority
+    attributes:
+      label: Priority / 优先级
+      options:
+        - "P0 / 阻塞：核心流程完全受阻、安全或数据风险"
+        - "P1 / 重要：明显影响使用，但存在绕过方式"
+        - "P2 / 一般：体验瑕疵或边缘场景，可后续排期"
+    validations:
+      required: true
+
+  - type: input
+    id: environment
+    attributes:
+      label: OS & Device / 系统与设备环境
+      placeholder: "e.g. Android 16 (Sony XQ-ES72) / Windows 11 23H2 x64 / Arch Linux Wayland (KDE Plasma)"
+    validations:
+      required: true
+
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce / 复现步骤
+      placeholder: |
+        1. ...
+        2. ...
+        3. ...
+    validations:
+      required: true
+
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected behavior / 预期行为
+    validations:
+      required: true
+
+  - type: textarea
+    id: actual
+    attributes:
+      label: Actual behavior / 实际行为
+    validations:
+      required: true
+
+  - type: textarea
+    id: logs
+    attributes:
+      label: Sanitized logs / 脱敏日志与截图
+      description: Remove cookies (MUSIC_U), tokens, and personal data before pasting. / 粘贴前请脱敏 Cookie（MUSIC_U）、Token、签名信息与个人隐私。
+      render: shell
+
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Checklist / 提交前检查
+      options:
+        - label: I searched existing issues for duplicates. / 我已搜索现有 Issue，确认未重复提交。
+          required: true
+        - label: I removed secrets, cookies, and personal data. / 我已移除所有敏感信息、Cookie 与个人隐私。
+          required: true

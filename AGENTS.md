@@ -2,9 +2,49 @@
 
 This file provides guidance to coding agents (Codex, Claude Code, opencode, …) working in this repository. The Android source declares **v1.5.0** (`versionCode = 12`); see Versioning & Release below for the recorded release status. When in doubt, the source wins — update this file if you find a stale claim.
 
-**Monorepo.** This repository now hosts more than the Android app: `windows/` (the Windows client, UWP + WinUI 2) and `spec/` (cross-platform spec + test fixtures). Everything below except *Repository Layout* and *Commit Convention* describes the **Android app** only. Working in `windows/`? Read **`windows/AGENTS.md`** — it is canonical there.
+**Monorepo.** This repository now hosts more than the Android app: `windows/` (the Windows client, UWP + WinUI 2), `rust/` (Linux Rust/Kanesumi), `lumia/` (Lumia 950 C++/UWP), `walkman/` (Android 4 taskbook), and `spec/` (cross-platform spec + test fixtures). Below, *任务路由（工程治理 Skill）*, *协作与交付红线（Issue / PR / 安全）*, *最小验证矩阵*, *Repository Layout*, and *Commit Convention* apply repository-wide; everything else describes the **Android app** only. Working in a sub-platform? Also read its module guide (`windows/AGENTS.md`, `rust/AGENTS.md`, `lumia/AGENTS.md`, `walkman/TASKBOOK.md`).
 
 **Platform direction (2026-10-28):** prioritize Ncrust across five lines: C#/WinUI Windows, Kotlin/Android, Rust/Kanesumi Linux, C++/UWP Windows.UI.Xaml Lumia 950, and an Android 4 minimal client. The former Ritsudou Lumia prototype now lives in `lumia/` (read `lumia/AGENTS.md`); `walkman/` contains the Android 4 taskbook only; the Linux Rust/Kanesumi client now lives in `rust/` (TreeApp prototype loop, see `rust/README.md`). Ritsudou's independent direction is deferred. Current status and boundaries: `docs/PLATFORMS.md`.
+
+## 任务路由（工程治理 Skill）
+
+开始任何会改动仓库的任务前，按需加载 `.agents/skills/` 中对应的专项规范 Skill（与上游 `myskills` 保持原版只读，不在本文件重复复制各 Skill 正文，避免规则漂移）：
+
+- **开工前 Issue 查重、新建、`/claim` 认领，以及分支、安全推送、worktree 隔离与 PR 交付**：先读 [git-workflow](.agents/skills/git-workflow/SKILL.md)
+- **创建、迁移、更新或审查架构决策笔记（`.agents/notes/`）**：先读 [agent-notes](.agents/skills/agent-notes/SKILL.md)
+- **记录、检索、回写缺陷台账或轮次测试索引（`docs/bug-records/`）**：先读 [bug-record](.agents/skills/bug-record/SKILL.md)
+- **提交 PR 前本地代码自审或独立审查 diff / 分支**：先读 [code-review](.agents/skills/code-review/SKILL.md)
+- **编写专项开发计划、协议/接口文档与执行文档链接体检**：先读 [project-docs](.agents/skills/project-docs/SKILL.md)
+- **编写或审查测试代码、并发/异步稳定性约束与静态扫描**：先读 [stable-tests](.agents/skills/stable-tests/SKILL.md)
+
+> 改代码前先按关键词检索 `.agents/notes/implemented/` 中与当前模块相关的决策笔记（禁止全文通读）。
+> 若本次改动包含明显架构/产品取舍、被否方案或长期防回归约束，须同步新增或更新对应决策笔记。
+
+## 协作与交付红线（Issue / PR / 安全）
+
+- **Issue 先行与 `/claim` 认领**：会改动仓库的任务（代码、测试、文档、配置、CI、依赖）开工前，先在主仓库 `GuitaristRin/Ncrust` 查重（全部状态 Issue、开放 PR、远端分支，显式 `--repo GuitaristRin/Ncrust` 不落到 fork）。无对应 Issue 时先按 `.github/ISSUE_TEMPLATE/` 起草并在确认后创建；已有 Issue 时核查认领状态，**以 Issue 评论 `/claim` 为准**（不依赖 assignee 或标签写权限）。已被他人认领且 14 天内有更新或有关联开放 PR 的任务不得开工，先向用户报告。仅用户在当前任务明确豁免时可跳过，并在交付说明中注明。审查时 PR 未关联 Issue 或未见认领记录，按 **P2 流程缺口**报告，不作为阻塞项。
+- **Git 与 PR 授权边界**：
+  - 默认目标主仓库为 `GuitaristRin/Ncrust`，默认目标分支为 `master`（通过 fork 协作时基于最新 `master` 独立开任务分支）。
+  - **本地提交保留本仓原约定**：按下方 *Commit Convention*「一个逻辑单元一个 commit，主动本地提交无需等待询问」执行（覆盖 `git-workflow` 默认的本地 commit 询问规则）。
+  - **对外 / 远端操作须先确认**：新建或认领远端 Issue、执行 `git push`、新建或更新 PR（写明目标仓库、来源分支、目标分支与操作）均须先经用户确认；合并 PR、强推、改写已发布历史、打远程发布 tag 或发布线上 `CrateStack-*` Release 须另行明确授权。
+  - **交付前自审**：新建 PR 或向开放 PR 追加提交前，按 [code-review](.agents/skills/code-review/SKILL.md) 对 `<baseSha>...<headSha>` 三点差异执行最终复核。
+- **文档与日志边界**：继续禁止建立平行 `*_log.md` 流水账（完整提交历史只看 `git log`）；长期架构取舍与防回归红线放 `.agents/notes/`，缺陷定位与修复回写放 `docs/bug-records/`，跨端协议与夹具真源放 `spec/`，复杂任务前置计划可按需放 `docs/plans/...`。
+- **诚实交付与证据分级**：严格区分「源码审阅 / 编译通过 / 单元测试 / 模拟器 / 真机实测 / 真实账号实测」；未运行的验证如实写明原因，不以编译通过冒充设备验收。涉及真实账号云端写操作须账号主人单独授权。
+- **敏感信息零入库与资源清理**：严禁将网易 `MUSIC_U` Cookie、`keystore.properties`、`*.pfx`、`*.jks`、`benchmark/cookie.secret` 等凭据/私钥写入代码、日志、笔记、Issue 或 PR；本地生成的 `.artifacts/` 看板与临时测试进程不入库、任务结束后及时清理。
+
+## 最小验证矩阵
+
+日常改动按影响范围执行对应最小验证，未运行的检查在交付说明中如实标注：
+
+| 改动类型 | 最小验证命令 |
+| :--- | :--- |
+| 决策笔记（`.agents/notes/`） | `node .agents/skills/agent-notes/scripts/verify-agent-notes.mjs` |
+| 文档与链接（`README.md`、`AGENTS.md`、`SECURITY.md`、`.agents/`、`docs/`、`.github/`） | `node .agents/skills/project-docs/scripts/check-docs-links.mjs` |
+| 测试稳定性静态扫描（自动扫描 Rust；Kotlin / C# 测试按 `stable-tests` 红线人工自查） | `node .agents/skills/stable-tests/scripts/verify-test-stability.mjs` |
+| 跨端 `spec/` 探针测试 | `node --test spec/tools/probe-playlists.test.mjs` |
+| Android 端（`app/`） | `./gradlew :app:testDebugUnitTest`、`./gradlew :app:assembleDebug` |
+| Windows 端 Core（`windows/`） | `dotnet test windows/tests/Ncrust.Core.Tests`（UWP 打包见 `windows/AGENTS.md`） |
+| Linux 端（`rust/`） | `cd rust` 后 `cargo test`、`cargo clippy --all-targets`（零警告） |
 
 ## Build & Test Commands
 
@@ -93,6 +133,7 @@ Conventional Commits, lowercase type prefix, Chinese subject:
 - **Scopes (monorepo):** Android commits stay unscoped (matches existing history). Changes under `windows/` use `(windows)`, e.g. `feat(windows): …`; changes under `spec/` use `docs(spec): …`. A commit touching `spec/` plus one platform takes that platform's scope and states the other platform's follow-up status in the body.
   Lumia changes use `(lumia)`; the Android 4 line uses `(walkman)`; Linux changes use `(linux)` (implementation established 2026-12-10 in `rust/`).
 - **Tags:** releases ride a rolling multi-platform train tagged `CrateStack-YYYYMMDD<A..Z>` (assets named `ncrust-[platform]-[arch]-[version]`, indexed by the train's `manifest.json`); legacy per-platform tags (`v1.3.1`, `win-v1.0.0`, …) stay untouched for history.
+- **Issue / 分支与 PR 安全交付**：本地按逻辑单元主动提交与上述 monorepo scope 规则保持不变；开工前 Issue 查重与 `/claim` 认领、脏工作区 `worktree` 隔离、单推送目的地核验及固定 SHA 条件推送细则见 [git-workflow](.agents/skills/git-workflow/SKILL.md)。
 
 ## What This App Is
 

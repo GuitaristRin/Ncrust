@@ -1,0 +1,30 @@
+# PR 校验决策笔记格式、路径、链接与验证脚本存在性。
+# 刻意不加 paths 过滤：设为 required check 时，任何 PR 都必须上报状态，避免永久停在 Expected。
+name: Verify Agent Notes
+
+on:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: verify-agent-notes-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    name: Verify Agent Notes
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Verify Agent Notes
+        run: node .agents/skills/agent-notes/scripts/verify-agent-notes.mjs
