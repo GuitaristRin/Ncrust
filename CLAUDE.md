@@ -67,8 +67,8 @@ Single source of truth: `app/build.gradle.kts` → `defaultConfig.versionName` /
 
 - `AboutScreen.kt` reads `BuildConfig.VERSION_NAME` — **never hardcode a version constant**. This needs `buildFeatures.buildConfig = true`.
 - Release flow: bump `versionCode` + `versionName` → commit `build: 升级至 vX.Y.Z ...` → `./gradlew assembleRelease` → upload `ncrust-android-universal-X.Y.Z.apk` to the current rolling release train (`CrateStack-*`), or open a new one if none exists today (`gh release create CrateStack-YYYYMMDD<A> --latest=false`) → user smoke-tests and publishes manually. Train/tag scheme and asset naming live in `docs/RELEASES.md`. Hotfixes may swap same-name assets in place without a version bump, provided the release notes say so.
-- Current: `versionName = "1.5.0"`, `versionCode = 12`（在 1.4.3 之上：Kanesumi 2026-12 视觉方案落地（InfoBar / Expander / Pivot / AutoSuggestBox / RadioButton / Hub 节奏）、睡眠定时器、#47 底栏间隙、#46 歌词一行多时间戳、#37 Pad 控件重叠、#45 登录掉线（响应 Set-Cookie 轮换持久化 + 301 不再立即清 cookie + 失效判定也不再删凭据））。1.5.0 尚未发布（已备为 `CrateStack-20261210A` 草稿），已在索尼 XQ-ES72 / Android 16 上验证后台媒体键与自然结束的兜底推进；1.4.2 从未发布，1.4.3（2026-11-15 发布在 `CrateStack-20261115A`）是它的源码基线。Overnight persistence of like writes remains unverified, and real-account playlist writes are still unverified; see `docs/playlists/android-like-audit.md` and `docs/playlists/implementation.md`.
-- Latest published assets are Android **1.4.3** (`ncrust-android-universal-1.4.3.apk`) and Windows **1.0.4** in train `CrateStack-20261115A` (published 2026-11-15 04:50:30 UTC), verified from GitHub Releases on 2026-12-04; see `docs/RELEASES.md` for download links. 源码现在声明的是尚未发布的 1.5.0，而已发布的 1.4.3 资产早于 Kanesumi-sec-a 1.0 API 迁移（`aa9a9f2`）与这一轮改动：版本号相同不代表资产包含哪些后续 master 变更，宣称功能覆盖前请核对 release 说明与实际资产。
+- Current: `versionName = "1.5.0"`, `versionCode = 12`（在 1.4.3 之上：Kanesumi 2026-12 视觉方案落地（InfoBar / Expander / Pivot / AutoSuggestBox / RadioButton / Hub 节奏）、睡眠定时器、#47 底栏间隙、#46 歌词一行多时间戳、#37 Pad 控件重叠、#45 登录掉线（响应 Set-Cookie 轮换持久化 + 301 不再立即清 cookie + 失效判定也不再删凭据））。1.5.0 已经随 `CrateStack-20261210A` 于 2026-12-10 公开发布（2026-12-17 由 GitHub API 再次核对：draft/prerelease 均为 false）；已在索尼 XQ-ES72 / Android 16 上验证后台媒体键与自然结束的兜底推进，三星 S22 用户在发布版上复测通过，#36 于 2026-12-17 关闭。1.4.2 从未发布，1.4.3（2026-11-15 发布在 `CrateStack-20261115A`）是它的源码基线。Overnight persistence of like writes remains unverified, and real-account playlist writes are still unverified; see `docs/playlists/android-like-audit.md` and `docs/playlists/implementation.md`.
+- Latest published assets are Android **1.5.0**, Windows **1.0.5**, and Linux **0.1.0** in train `CrateStack-20261210A` (published 2026-12-10 07:09:29 UTC), verified via GitHub Releases on 2026-12-17; see `docs/RELEASES.md` for platform-specific download links. 主干源码可能已经包含未发布修复；版本号相同不代表后续 master 变更已经进入该班次资产，宣称功能覆盖前请核对 release 说明与实际资产。
 
 ## Commit Convention
 
@@ -135,7 +135,7 @@ Under `com.takahashirinta.ncrust/`:
 |---|---|
 | `network/` | Retrofit interface (`NcmApi`), eapi/weapi endpoints (`PlaylistApi`), `RetrofitClient` gateway, `CoverUrls`, response models |
 | `network/crypto/` | `EapiCrypto` (AES-128-ECB + MD5 sign), `WeapiCrypto` (double AES-CBC + RSA) |
-| `player/` | `PlaybackService` (MediaLibraryService + ExoPlayer), `PlaybackStateManager`, `SongUrlFetcher`, `PlayReporter` |
+| `player/` | `PlaybackService` (MediaLibraryService + ExoPlayer), `PlaybackStateManager`, `SongUrlFetcher`, `PlaybackCache`, `PlayReporter` |
 | `auth/` | `CookieManager` (SharedPreferences), `QrPair` / `QrPairClient` / `QrPairServer` (LAN QR handoff) |
 | `library/` | `LibraryManager` (cloud-synced liked songs + subscribed albums), `SearchHistoryManager` |
 | `playlist/` | Account-bound reads, verified write orchestration, pending journal and experimental management state (`PlaylistManager`) |
@@ -214,7 +214,7 @@ Two API styles coexist:
 
 `PlaybackService` is a **`MediaLibraryService`** (media3), not a plain `MediaSessionService`. It owns:
 
-- an `ExoPlayer` with audio focus, `handleAudioBecomingNoisy`, `WAKE_MODE_NETWORK`, and `DefaultLoadControl(30_000, 60_000, 2_500, 15_000)`; **no on-disk media cache**;
+- an `ExoPlayer` with audio focus, `handleAudioBecomingNoisy`, `WAKE_MODE_NETWORK`, and `DefaultLoadControl(30_000, 60_000, 2_500, 15_000)`; an **opt-in on-disk media cache** (`PlaybackCache`, default off; see below);
 - a media3 `MediaLibrarySession` (Android Auto / Automotive browse tree: root → 每日推荐 / 私人 FM / 我喜欢的音乐, resolving `song:<id>` through `SongUrlFetcher`) and a legacy `MediaSessionCompat` (notification / lock-screen);
 - a foreground MediaStyle notification (channel `ncrust_playback`, dominant-colour colorization, artwork bitmap);
 - a **2 Hz** progress ticker (`delay(500)`);
@@ -237,6 +237,7 @@ standard -> standard
 - **Device FLAC gate**: skips `lossless`/`hires`/`jyeffect` when no MediaCodec `audio/flac` decoder exists (API < 27 or stripped ROM), so ExoPlayer never gets a FLAC stream it can only render as silence.
 - **Auto quality downgrade**: `PlayerViewModel.handlePlaybackError` retries the same song one rung lower on `qualityRetryLadder` (reverse order, deduped 3 s per `songId@level`), skipping to the next song only when even `standard` fails. `AudioSink` failures are covered too.
 - **Level-aware preload cache**: `PreloadCacheEntry` records `requestedLevel`; a downgrade retry never replays an already-failed higher-tier URL. TTL = 5 min. Gapless preload window = **60 s** (`PRELOAD_THRESHOLD_MS`), despite some older comments saying 20 s.
+- **Playback cache (#44, opt-in, `playback_cache_mb` default 0)**: `PlaybackCache` wraps media3 `SimpleCache` under `noBackupFilesDir/playback_cache` with a resizable LRU evictor. Rules live in `spec/local-playback.md` §3. `SongUrlFetcher` issues `SongUrlResult.cacheKey` (null for trial clips) and every path that builds a `MediaItem` must forward it as `customCacheKey` — an item without a key bypasses the cache. Offline replay happens inside `SongUrlFetcher.fetch` on `IOException` only, and only for entries whose every byte is present. `PlaybackCacheTest` (instrumented) covers the full chain; it has run under Robolectric, **not yet on a device**.
 - A song that yields no playable URL at any tier is skipped — **never** fall back to `.../song/media/outer/url?id=X.mp3` (it 302→404s HTML and buffers forever).
 
 Quality preferences (indices into the 7-level ladder) live in `ncrust_settings`:
@@ -292,7 +293,7 @@ SharedPreferences files:
 | File | Owner(s) | Contents |
 |---|---|---|
 | `ncrust_prefs` | `CookieManager` | `user_cookie` |
-| `ncrust_settings` | `ThemeManager`, `LanguageManager`, `PlayerViewModel`, `UserScreen`, `MainActivity` | theme index/mode, language, quality, gapless, lyrics translation, `battery_prompt_done`, update: `update_auto_check` / `update_last_check_at` / `update_dismissed_version` / `update_found_*` |
+| `ncrust_settings` | `ThemeManager`, `LanguageManager`, `PlayerViewModel`, `UserScreen`, `MainActivity` | theme index/mode, language, quality, gapless, playback cache limit (`playback_cache_mb`), lyrics translation, `battery_prompt_done`, update: `update_auto_check` / `update_last_check_at` / `update_dismissed_version` / `update_found_*` |
 | `ncrust_library` | `LibraryManager` | `saved_songs`, `saved_albums`, `liked_ids` |
 | `ncrust_playback_state` | `PlaybackStateManager` | last song + `session` (explicit-key envelope: queue + index + mode + FM + shuffled indices, one atomic write; pre-1.3.2-fix payloads under obfuscated keys `a`–`f` are read back once via the legacy branch) |
 | `ncrust_lyrics_cache` | `LyricsCache` | `entries` (≤ 200) |
