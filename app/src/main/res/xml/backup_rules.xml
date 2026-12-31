@@ -1,13 +1,8 @@
-<?xml version="1.0" encoding="utf-8"?><!--
-   Sample backup rules file; uncomment and customize as necessary.
-   See https://developer.android.com/guide/topics/data/autobackup
-   for details.
-   Note: This file is ignored for devices older than API 31
-   See https://developer.android.com/about/versions/12/backup-restore
--->
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Android 11 及以下的备份规则；Android 12+ 用 data_extraction_rules.xml，两份排除项必须一致。
+     登录 cookie 等同账号凭据，不进系统备份：一份在自己的偏好文件里，一份在网页登录留下的
+     WebView 数据目录里。其余设置与收藏照常备份。 -->
 <full-backup-content>
-    <!--
-   <include domain="sharedpref" path="."/>
-   <exclude domain="sharedpref" path="device.xml"/>
--->
+    <exclude domain="sharedpref" path="ncrust_prefs.xml" />
+    <exclude domain="root" path="app_webview" />
 </full-backup-content>
