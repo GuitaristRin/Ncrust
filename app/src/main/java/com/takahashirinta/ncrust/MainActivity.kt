@@ -403,8 +403,6 @@ fun MainScreen(
 
     val totalDragDistancePx = contentHeightPx * 0.85f
 
-    // 真实可视底栏 = 56dp 内容 + 系统导航栏；固定 132dp 会让小导航栏设备提前离场。
-    val navBarHideOffset = if (isWideLayout) 0f else navBarHeightPx + sysNavPx
     // ------------------------------------
 
     // 自 ViewModel 恢复 currentSong 之状态。
@@ -1667,7 +1665,9 @@ fun MainScreen(
                     .align(Alignment.BottomCenter)
                     .zIndex(1.5f)
                     .graphicsLayer {
-                        translationY = navBarHideOffset * progress.value
+                        // 用布局后的实际高度（56dp 内容 + 系统导航栏）。自己按 dp 换算会差半个像素：
+                        // 450dpi 下 56dp = 157.5px，布局取整为 158，展开后屏幕底部留下一条细线。
+                        translationY = size.height * progress.value
                     }
                     .fillMaxWidth()
                     .background(LocalMetroColors.current.surface)
