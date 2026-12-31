@@ -1,6 +1,6 @@
 # NW-F885 可行性 spike 报告
 
-2026-10-15。设备：Sony Walkman NW-F885（adb `110024C5064474`），Android 4.1.1 / API 16。
+2026-10-15。设备：Sony Walkman NW-F885，Android 4.1.1 / API 16。
 测试 App（独立工程 `D:/arcdeck/spike-f885/`，不在本仓库）由 arcdeck 工人 `ncrust-f885-spike` 编写并完成 HTTPS 矩阵，工人在第 91 步因模型侧 400
 中断后，派工者（Claude）接手完成其余阶段并写报告。**测试结束后已卸载测试 App、删除其文件、恢复 `debug.hwui.profile=false`，设备无残留。**
 原始输出：`D:/arcdeck/spike-f885/shots/`（`info-out.txt`、`device-out.txt`、`gfx-list.txt`、截图）。

@@ -439,7 +439,7 @@ limit 必须与界面一致。
 
 ## 真机验证（2026-12-10，#36 的兜底路径，Sony XQ-ES72 / Android 16）
 
-设备：`HQ645D0044`（Sony XQ-ES72，Android 16 / SDK 36）。把 release 包（R8，本机开发密钥）
+设备：Sony XQ-ES72（Android 16 / SDK 36）。把 release 包（R8，本机开发密钥）
 `adb install -r` 覆盖上去，签名相同，所以登录态与队列都保留。
 
 **先说清一件事**：`settings put global always_finish_activities 1` 在这台机器上**没有**把

@@ -31,11 +31,11 @@
    权益判定：实现 `spec/api/entitlement.md` 的 `classifyPlayback` 纯函数，JVM 测试跑 `spec/fixtures/entitlement/playback.json` 全部用例。
 6. **冒烟 Activity**：一个只有按钮与日志文本框的 Activity：「匿名取链并播放」→ 取歌曲 5257138 的 standard 档地址，用 `MediaPlayer`（`AudioManager.STREAM_MUSIC`）播放，
    把每一步（TLS 版本、业务码、码率、`prepare` / `start` / 位置推进）打到 logcat（tag `NcrustWm`）与界面。
-7. 建立 `walkman/AGENTS.md`：构建命令、目录结构、依赖白名单、设备纪律（`-s 110024C5064474`）、本阶段已知坑。
+7. 建立 `walkman/AGENTS.md`：构建命令、目录结构、依赖白名单、设备纪律（`-s <F885 序列号>`）、本阶段已知坑。
 
 ## 设备
 
-可以用设备验证冒烟（安装 → 启动 → 点按钮或 `am start` 带参数触发 → 看 logcat → **卸载**）。所有 adb 命令带 `-s 110024C5064474`。
+可以用设备验证冒烟（安装 → 启动 → 点按钮或 `am start` 带参数触发 → 看 logcat → **卸载**）。所有 adb 命令带 `-s <F885 序列号>`。
 Git Bash 下给 adb 传设备路径要 `export MSYS_NO_PATHCONV=1`。4.1 的 `input swipe` 不接受时长参数。完成后设备上不留任何东西。
 
 ## 允许修改的文件
