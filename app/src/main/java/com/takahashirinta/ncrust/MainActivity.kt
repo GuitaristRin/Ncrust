@@ -1483,9 +1483,12 @@ fun MainScreen(
         // 宽屏无底部导航，miniBar 下方的系统导航栏区域由 PlayerCard 折叠态卡背
         // 用 surface 填充（见 PlayerCard），这里不再重复铺。
 
+        // 播放卡片不透明且盖满全屏：完全展开后底下的页面不必再画（页面仍保持挂载）。
+        val pagesCovered by remember { derivedStateOf { progress.value >= 1f } }
         Box(
             modifier = Modifier
                 .fillMaxSize()
+                .graphicsLayer { alpha = if (pagesCovered) 0f else 1f }
                 .padding(WindowInsets.systemBars.asPaddingValues())
         ) {
             Box(
