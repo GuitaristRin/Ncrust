@@ -1,6 +1,6 @@
 package com.takahashirinta.ncrust.ui.player
 
-import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
@@ -151,7 +151,7 @@ fun FullPlayerControls(
         val qualityChip: @Composable (Modifier) -> Unit = { m ->
             Box(
                 modifier = m
-                    .background(LocalMetroColors.current.surfaceVariant)
+                    .border(1.dp, LocalMetroColors.current.onSurfaceVariant.copy(alpha = 0.5f))
                     .clickable(
                         indication = null,
                         interactionSource = remember { MutableInteractionSource() }
@@ -240,7 +240,7 @@ fun FullPlayerControls(
                 // 最长多语言音质名也只占 64dp；省略号截断，不侵占进度条的权重空间。
                 Box(
                     Modifier.widthIn(max = 64.dp)
-                        .background(LocalMetroColors.current.surfaceVariant)
+                        .border(1.dp, LocalMetroColors.current.onSurfaceVariant.copy(alpha = 0.5f))
                         .clickable { onNavigateToUser() }
                         .padding(horizontal = 6.dp, vertical = 2.dp)
                 ) {
@@ -261,7 +261,7 @@ fun FullPlayerControls(
                 Box(
                     modifier = Modifier
                         .align(Alignment.Center)
-                        .background(LocalMetroColors.current.surfaceVariant)
+                        .border(1.dp, LocalMetroColors.current.onSurfaceVariant.copy(alpha = 0.5f))
                         .clickable(
                             indication = null,
                             interactionSource = remember { MutableInteractionSource() }

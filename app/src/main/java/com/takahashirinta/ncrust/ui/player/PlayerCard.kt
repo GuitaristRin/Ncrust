@@ -922,6 +922,10 @@ fun PlayerCard(
                     } }
                 }
             }
+            // 从 56dp 封面的右缘起画：封面是更上层的 overlay，从左缘画会盖住前 14% 的进度。
+            if (hasSong) ThresholdScope(miniBarEnabled) { enabled ->
+                MiniProgressLine(playerViewModel.progress, live = enabled, modifier = Modifier.align(Alignment.TopStart).padding(start = 56.dp))
+            }
         }
 
         // 唯一封面叠加层：全屏 ↔ miniBar 共用这一个 cover，随 progress 平滑位移/缩放。
