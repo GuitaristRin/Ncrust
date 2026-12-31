@@ -460,6 +460,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
             currentSongArtwork.value = artworkUrl
             val intent = Intent(getApplication(), PlaybackService::class.java).apply {
                 putExtra("url", url)
+                putExtra("cacheKey", result.cacheKey)
                 putExtra("title", title)
                 putExtra("artist", artist)
                 putExtra("artwork", artworkUrl)
@@ -512,6 +513,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
 
                     val intent = Intent(getApplication(), PlaybackService::class.java).apply {
                         putExtra("url", url)
+                        putExtra("cacheKey", result.cacheKey)
                         putExtra("title", title)
                         putExtra("artist", artist)
                         putExtra("artwork", artworkUrl)
@@ -655,6 +657,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
                             currentSongArtwork.value = artworkUrl
                             val intent = Intent(getApplication(), PlaybackService::class.java).apply {
                                 putExtra("url", result.url)
+                                putExtra("cacheKey", result.cacheKey)
                                 putExtra("title", title)
                                 putExtra("artist", artist)
                                 putExtra("artwork", artworkUrl)
@@ -675,6 +678,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
                     val intent = Intent(getApplication(), PlaybackService::class.java).apply {
                         putExtra("action", "preload_next")
                         putExtra("url", result.url)
+                        putExtra("cacheKey", result.cacheKey)
                         putExtra("title", title)
                         putExtra("artist", artist)
                         putExtra("artwork", artworkUrl)

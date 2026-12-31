@@ -10,6 +10,7 @@ import coil.ImageLoaderFactory
 import coil.disk.DiskCache
 import coil.memory.MemoryCache
 import com.takahashirinta.ncrust.cache.ContentCache
+import com.takahashirinta.ncrust.player.PlaybackCache
 
 /**
  * 全局 Application，提供 Coil ImageLoader 的分级缓存配置 + 内存压力响应。
@@ -27,6 +28,12 @@ import com.takahashirinta.ncrust.cache.ContentCache
  * 避免低端机后台被杀。
  */
 class NcrustApplication : Application(), ImageLoaderFactory {
+
+    // 放在 Application：播放服务可能在没有界面时被单独拉起。
+    override fun onCreate() {
+        super.onCreate()
+        PlaybackCache.init(this)
+    }
 
     override fun newImageLoader(): ImageLoader {
         val memoryBytes = memoryCacheSizeBytes(this)

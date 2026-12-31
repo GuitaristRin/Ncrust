@@ -76,6 +76,9 @@ val en = Strings(
     clearCache = "Clear Cache",
     clearCacheConfirm = "Clear all cached data?",
     cacheCleared = "Cache cleared",
+    playbackCacheTitle = "Playback cache",
+    playbackCacheDescription = "Keeps streamed songs on this device. Songs you have played in full stay playable offline.",
+    playbackCacheOff = "Off",
 
     dailySongsTitle = "Daily Recommendations",
     recommendPlaylistTitle = "Recommended Playlists",

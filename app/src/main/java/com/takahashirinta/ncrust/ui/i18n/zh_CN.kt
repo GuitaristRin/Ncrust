@@ -76,6 +76,9 @@ val zhCN = Strings(
     clearCache = "清除缓存",
     clearCacheConfirm = "确定清除全部缓存？",
     cacheCleared = "缓存已清除",
+    playbackCacheTitle = "播放缓存",
+    playbackCacheDescription = "在线听过的歌留在本机。完整听过一遍的歌，断网时也能播放。",
+    playbackCacheOff = "关闭",
 
     dailySongsTitle = "每日推荐",
     recommendPlaylistTitle = "推荐播放列表",

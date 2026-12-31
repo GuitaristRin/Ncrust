@@ -33,6 +33,7 @@ import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.analytics.AnalyticsListener
+import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.session.LibraryResult
 import androidx.media3.session.MediaLibraryService
 import androidx.media3.session.MediaLibraryService.LibraryParams
@@ -156,6 +157,7 @@ class PlaybackService : MediaLibraryService() {
         Log.d("PlaybackService", "onCreate")
 
         player = ExoPlayer.Builder(this)
+            .setMediaSourceFactory(DefaultMediaSourceFactory(PlaybackCache.dataSourceFactory(this)))
             .setAudioAttributes(
                 AudioAttributes.Builder()
                     .setUsage(C.USAGE_MEDIA)
@@ -286,6 +288,10 @@ class PlaybackService : MediaLibraryService() {
                     "Playback error for songId=$sid code=${error.errorCodeName}: ${error.message}",
                     error
                 )
+                // 必须在上报之前：上报会触发重新取链，坏缓存还在的话又会读到同一份。
+                player.currentMediaItem?.localConfiguration?.let {
+                    PlaybackCache.discardAfterError(it.uri, it.customCacheKey, error.errorCode)
+                }
                 onPlaybackError?.invoke(sid)
             }
             override fun onMediaItemTransition(
@@ -402,7 +408,10 @@ class PlaybackService : MediaLibraryService() {
                 // 提前加载下一首封面: 无缝切换瞬间任务栏直接是新图,
                 // 不再出现"新歌标题 + 上一首封面"的过渡窗口
                 if (artwork.isNotEmpty()) preloadArtwork(artwork, nextSongId)
-                player.addMediaItem(buildMediaItem(nextUrl, nextSongId, title, artist, artwork, actualLevel))
+                player.addMediaItem(buildMediaItem(
+                    nextUrl, nextSongId, title, artist, artwork, actualLevel,
+                    intent.getStringExtra("cacheKey")
+                ))
                 Log.d("PlaybackService", "Queued next: songId=$nextSongId")
                 return START_NOT_STICKY
             }
@@ -447,7 +456,10 @@ class PlaybackService : MediaLibraryService() {
         if (url != null) {
             PlaybackStateManager.saveState(this, songId, mediaTitle, mediaArtist, currentArtworkUrl ?: "", true)
             // 手动切歌：整项替换播放列表，并绑定完整身份（mediaId + 元数据）。
-            playUrl(url, songId, title ?: mediaTitle, artist ?: mediaArtist, artwork.orEmpty())
+            playUrl(
+                url, songId, title ?: mediaTitle, artist ?: mediaArtist, artwork.orEmpty(),
+                intent.getStringExtra("cacheKey")
+            )
         } else if (!isServiceStarted && mediaTitle != "Ncrust") {
             updateNotify()
         }
@@ -573,8 +585,9 @@ class PlaybackService : MediaLibraryService() {
         val songId = item.mediaId.removePrefix("song:").toLongOrNull() ?: return item
         // 取不到可播 URL（无版权 / 需会员）时保持不可播：绝不回退 outer/url 兜底
         // （那个端点返回 302→404 的 HTML，media3 会一直缓冲）。
-        val url = SongUrlFetcher.fetch(songId, currentQualityLevel()).url ?: return item
-        return item.buildUpon().setUri(url).build()
+        val result = SongUrlFetcher.fetch(songId, currentQualityLevel())
+        val url = result.url ?: return item
+        return item.buildUpon().setUri(url).setCustomCacheKey(result.cacheKey).build()
     }
 
     private fun currentQualityLevel(): String {
@@ -658,12 +671,19 @@ class PlaybackService : MediaLibraryService() {
         player.play()
     }
 
-    private fun playUrl(url: String, songId: Long, title: String, artist: String, artwork: String) {
+    private fun playUrl(
+        url: String,
+        songId: Long,
+        title: String,
+        artist: String,
+        artwork: String,
+        cacheKey: String?
+    ) {
         // 只记 songId：取链 URL 带签名参数；歌名是用户的听歌内容，而这份日志会被贴进公开 issue。
         Log.d("PlaybackService", "Playing: songId=$songId")
         // 手动切歌顶掉无缝队列，预载的下一首封面一并作废。
         preloadedArtworkBitmaps.clear()
-        val mediaItem = buildMediaItem(url, songId, title, artist, artwork, "")
+        val mediaItem = buildMediaItem(url, songId, title, artist, artwork, "", cacheKey)
         player.setMediaItem(mediaItem)
         player.prepare()
         player.playWhenReady = true
@@ -782,8 +802,9 @@ class PlaybackService : MediaLibraryService() {
         val title = song.name
         val artist = song.artists?.joinToString("/") { it.name } ?: ""
         val artwork = song.album?.picUrl ?: ""
-        val url = runCatching { SongUrlFetcher.fetch(song.id, currentQualityLevel(), song.privilege) }
-            .getOrNull()?.url
+        val result = runCatching { SongUrlFetcher.fetch(song.id, currentQualityLevel(), song.privilege) }
+            .getOrNull()
+        val url = result?.url
         if (url == null) {
             Log.w(TAG, "background navigate: songId=${song.id} has no playable url, keep current")
             return
@@ -798,7 +819,7 @@ class PlaybackService : MediaLibraryService() {
                 shuffledPosition = plan.shuffledPosition
             )
         )
-        playUrl(url, song.id, title, artist, artwork)
+        playUrl(url, song.id, title, artist, artwork, result.cacheKey)
     }
 
     /**
@@ -811,7 +832,8 @@ class PlaybackService : MediaLibraryService() {
         title: String,
         artist: String,
         artwork: String,
-        actualLevel: String
+        actualLevel: String,
+        cacheKey: String?
     ): MediaItem {
         val extras = Bundle().apply {
             putString(EXTRA_ARTWORK, artwork)
@@ -820,6 +842,7 @@ class PlaybackService : MediaLibraryService() {
         return MediaItem.Builder()
             .setMediaId(songId.takeIf { it > 0 }?.toString().orEmpty())
             .setUri(url)
+            .setCustomCacheKey(cacheKey)
             .setMediaMetadata(
                 MediaMetadata.Builder()
                     .setTitle(title.ifEmpty { "Ncrust" })

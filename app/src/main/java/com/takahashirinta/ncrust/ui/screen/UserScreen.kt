@@ -37,6 +37,7 @@ import com.takahashirinta.ncrust.account.SessionMonitor
 import com.takahashirinta.ncrust.account.SessionState
 import com.takahashirinta.ncrust.auth.CookieManager
 import com.takahashirinta.ncrust.cache.ContentCache
+import com.takahashirinta.ncrust.player.PlaybackCache
 import android.content.Context
 import android.widget.Toast
 import com.takahashirinta.ncrust.network.PlaylistApi
@@ -212,6 +213,7 @@ fun UserScreen(
             coroutineScope.launch {
                 val size = withContext(Dispatchers.IO) {
                     ContentCache.clearAll()
+                    PlaybackCache.clear()
                     runCatching { coil.Coil.imageLoader(context).memoryCache?.clear() }
                     runCatching { coil.Coil.imageLoader(context).diskCache?.clear() }
                     runCatching {
@@ -501,6 +503,35 @@ fun UserScreen(
                 initiallyExpanded = false,
                 modifier = Modifier.padding(horizontal = 16.dp)
             ) {
+                // 播放缓存（issue #44）：默认关闭；选「关闭」会一并清空。
+                var playbackCacheMb by remember { mutableIntStateOf(PlaybackCache.currentLimitMb) }
+                MetroDropdownRow(
+                    label = strings.playbackCacheTitle,
+                    selectedIndex = PlaybackCache.limitOptionsMb.indexOf(playbackCacheMb),
+                    options = PlaybackCache.limitOptionsMb.map { mb ->
+                        when {
+                            mb == 0 -> strings.playbackCacheOff
+                            mb < 1024 -> "$mb MB"
+                            else -> "${mb / 1024} GB"
+                        }
+                    },
+                    onSelect = { index ->
+                        val mb = PlaybackCache.limitOptionsMb[index]
+                        playbackCacheMb = mb
+                        coroutineScope.launch {
+                            cacheSize = withContext(Dispatchers.IO) {
+                                PlaybackCache.setLimitMb(mb)
+                                currentCacheSize(context)
+                            }
+                        }
+                    }
+                )
+                MetroText(
+                    strings.playbackCacheDescription,
+                    color = LocalMetroColors.current.onSurfaceVariant,
+                    style = LocalMetroTypography.current.caption,
+                    modifier = Modifier.padding(bottom = 8.dp)
+                )
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -1053,11 +1084,12 @@ fun MetroLanguageDropdown(
 }
 
 
-/** 统计应用缓存占用：图片磁盘缓存 + 缓存目录（含 WebView 缓存）。 */
+/** 统计应用缓存占用：图片磁盘缓存 + 缓存目录（含 WebView 缓存）+ 播放缓存。 */
 private fun currentCacheSize(context: Context): Long {
     var total = 0L
     runCatching { coil.Coil.imageLoader(context).diskCache?.size?.let { total += it } }
     runCatching { context.cacheDir?.let { total += folderSize(it) } }
+    total += PlaybackCache.sizeBytes()
     return total
 }
 

@@ -74,6 +74,9 @@ val jpMY = Strings(
     clearCache = "キャッシュを消去",
     clearCacheConfirm = "凡 貯 消 可",
     cacheCleared = "キャッシュを消去しました",
+    playbackCacheTitle = "再生キャッシュ",
+    playbackCacheDescription = "再生した曲を端末に保存します。最後まで再生した曲はオフラインでも聴けます。",
+    playbackCacheOff = "オフ",
 
     dailySongsTitle = "毎日 推奨",
     recommendPlaylistTitle = "推奨 曲目",

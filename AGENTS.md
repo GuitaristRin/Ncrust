@@ -135,7 +135,7 @@ Under `com.takahashirinta.ncrust/`:
 |---|---|
 | `network/` | Retrofit interface (`NcmApi`), eapi/weapi endpoints (`PlaylistApi`), `RetrofitClient` gateway, `CoverUrls`, response models |
 | `network/crypto/` | `EapiCrypto` (AES-128-ECB + MD5 sign), `WeapiCrypto` (double AES-CBC + RSA) |
-| `player/` | `PlaybackService` (MediaLibraryService + ExoPlayer), `PlaybackStateManager`, `SongUrlFetcher`, `PlayReporter` |
+| `player/` | `PlaybackService` (MediaLibraryService + ExoPlayer), `PlaybackStateManager`, `SongUrlFetcher`, `PlaybackCache`, `PlayReporter` |
 | `auth/` | `CookieManager` (SharedPreferences), `QrPair` / `QrPairClient` / `QrPairServer` (LAN QR handoff) |
 | `library/` | `LibraryManager` (cloud-synced liked songs + subscribed albums), `SearchHistoryManager` |
 | `playlist/` | Account-bound reads, verified write orchestration, pending journal and experimental management state (`PlaylistManager`) |
@@ -214,7 +214,7 @@ Two API styles coexist:
 
 `PlaybackService` is a **`MediaLibraryService`** (media3), not a plain `MediaSessionService`. It owns:
 
-- an `ExoPlayer` with audio focus, `handleAudioBecomingNoisy`, `WAKE_MODE_NETWORK`, and `DefaultLoadControl(30_000, 60_000, 2_500, 15_000)`; **no on-disk media cache**;
+- an `ExoPlayer` with audio focus, `handleAudioBecomingNoisy`, `WAKE_MODE_NETWORK`, and `DefaultLoadControl(30_000, 60_000, 2_500, 15_000)`; an **opt-in on-disk media cache** (`PlaybackCache`, default off; see below);
 - a media3 `MediaLibrarySession` (Android Auto / Automotive browse tree: root → 每日推荐 / 私人 FM / 我喜欢的音乐, resolving `song:<id>` through `SongUrlFetcher`) and a legacy `MediaSessionCompat` (notification / lock-screen);
 - a foreground MediaStyle notification (channel `ncrust_playback`, dominant-colour colorization, artwork bitmap);
 - a **2 Hz** progress ticker (`delay(500)`);
@@ -237,6 +237,7 @@ standard -> standard
 - **Device FLAC gate**: skips `lossless`/`hires`/`jyeffect` when no MediaCodec `audio/flac` decoder exists (API < 27 or stripped ROM), so ExoPlayer never gets a FLAC stream it can only render as silence.
 - **Auto quality downgrade**: `PlayerViewModel.handlePlaybackError` retries the same song one rung lower on `qualityRetryLadder` (reverse order, deduped 3 s per `songId@level`), skipping to the next song only when even `standard` fails. `AudioSink` failures are covered too.
 - **Level-aware preload cache**: `PreloadCacheEntry` records `requestedLevel`; a downgrade retry never replays an already-failed higher-tier URL. TTL = 5 min. Gapless preload window = **60 s** (`PRELOAD_THRESHOLD_MS`), despite some older comments saying 20 s.
+- **Playback cache (#44, opt-in, `playback_cache_mb` default 0)**: `PlaybackCache` wraps media3 `SimpleCache` under `noBackupFilesDir/playback_cache` with a resizable LRU evictor. Rules live in `spec/local-playback.md` §3. `SongUrlFetcher` issues `SongUrlResult.cacheKey` (null for trial clips) and every path that builds a `MediaItem` must forward it as `customCacheKey` — an item without a key bypasses the cache. Offline replay happens inside `SongUrlFetcher.fetch` on `IOException` only, and only for entries whose every byte is present. `PlaybackCacheTest` (instrumented) covers the full chain; it has run under Robolectric, **not yet on a device**.
 - A song that yields no playable URL at any tier is skipped — **never** fall back to `.../song/media/outer/url?id=X.mp3` (it 302→404s HTML and buffers forever).
 
 Quality preferences (indices into the 7-level ladder) live in `ncrust_settings`:
@@ -292,7 +293,7 @@ SharedPreferences files:
 | File | Owner(s) | Contents |
 |---|---|---|
 | `ncrust_prefs` | `CookieManager` | `user_cookie` |
-| `ncrust_settings` | `ThemeManager`, `LanguageManager`, `PlayerViewModel`, `UserScreen`, `MainActivity` | theme index/mode, language, quality, gapless, lyrics translation, `battery_prompt_done`, update: `update_auto_check` / `update_last_check_at` / `update_dismissed_version` / `update_found_*` |
+| `ncrust_settings` | `ThemeManager`, `LanguageManager`, `PlayerViewModel`, `UserScreen`, `MainActivity` | theme index/mode, language, quality, gapless, playback cache limit (`playback_cache_mb`), lyrics translation, `battery_prompt_done`, update: `update_auto_check` / `update_last_check_at` / `update_dismissed_version` / `update_found_*` |
 | `ncrust_library` | `LibraryManager` | `saved_songs`, `saved_albums`, `liked_ids` |
 | `ncrust_playback_state` | `PlaybackStateManager` | last song + `session` (explicit-key envelope: queue + index + mode + FM + shuffled indices, one atomic write; pre-1.3.2-fix payloads under obfuscated keys `a`–`f` are read back once via the legacy branch) |
 | `ncrust_lyrics_cache` | `LyricsCache` | `entries` (≤ 200) |

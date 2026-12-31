@@ -75,6 +75,9 @@ val deDE = Strings(
     clearCache = "Cache leeren",
     clearCacheConfirm = "Gesamten Cache leeren?",
     cacheCleared = "Cache geleert",
+    playbackCacheTitle = "Wiedergabe-Cache",
+    playbackCacheDescription = "Behält gestreamte Titel auf diesem Gerät. Vollständig gehörte Titel sind auch offline abspielbar.",
+    playbackCacheOff = "Aus",
 
     dailySongsTitle = "Tägliche Empfehlungen",
     recommendPlaylistTitle = "Empfohlene Playlists",

@@ -75,6 +75,9 @@ val koNK = Strings(
     clearCache = "캐시 지우기",
     clearCacheConfirm = "모든 캐시를 지우겠습니까?",
     cacheCleared = "캐시가 삭제되었습니다",
+    playbackCacheTitle = "재생 캐시",
+    playbackCacheDescription = "들은 곡을 이 기기에 보관합니다. 끝까지 들은 곡은 망이 끊겨도 재생할수 있습니다.",
+    playbackCacheOff = "끄기",
 
     dailySongsTitle = "날마다 추천곡",
     recommendPlaylistTitle = "추천 목록",

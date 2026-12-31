@@ -75,6 +75,9 @@ val ruRU = Strings(
     clearCache = "Очистить кэш",
     clearCacheConfirm = "Очистить весь кэш?",
     cacheCleared = "Кэш очищен",
+    playbackCacheTitle = "Кэш воспроизведения",
+    playbackCacheDescription = "Сохраняет прослушанные треки на устройстве. Полностью прослушанные доступны и без сети.",
+    playbackCacheOff = "Выкл.",
 
     dailySongsTitle = "Ежедневные рекомендации",
     recommendPlaylistTitle = "Рекомендуемые плейлисты",

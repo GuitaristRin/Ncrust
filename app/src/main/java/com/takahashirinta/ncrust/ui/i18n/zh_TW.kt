@@ -76,6 +76,9 @@ val zhTW = Strings(
     clearCache = "清除快取",
     clearCacheConfirm = "確定清除全部快取？",
     cacheCleared = "快取已清除",
+    playbackCacheTitle = "播放快取",
+    playbackCacheDescription = "線上聽過的歌留存本機。完整聽過一遍者，斷網亦可播放。",
+    playbackCacheOff = "關閉",
 
     dailySongsTitle = "日薦之曲",
     recommendPlaylistTitle = "薦單",

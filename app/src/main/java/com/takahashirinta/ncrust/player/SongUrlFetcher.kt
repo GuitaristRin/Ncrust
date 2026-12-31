@@ -12,6 +12,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
+import java.io.IOException
 
 /**
  * 一次取链的结果。
@@ -31,7 +32,9 @@ data class SongUrlResult(
     val actualLevel: String?,
     val requestedLevel: String,
     val item: PlaybackItem?,
-    val privilege: SongPrivilege?
+    val privilege: SongPrivilege?,
+    /** 播放缓存的键；null = 不缓存（试听片段，或响应里没有可识别文件的 md5）。 */
+    val cacheKey: String? = null
 )
 
 object SongUrlFetcher {
@@ -118,10 +121,30 @@ object SongUrlFetcher {
                             actualLevel = actualLevel,
                             requestedLevel = requestedLevel,
                             item = item,
-                            privilege = privilege
+                            privilege = privilege,
+                            cacheKey = optStringOrNull(obj, "md5")
+                                ?.takeIf { item.freeTrialInfo == null }
+                                ?.let { PlaybackCacheKey(songId, actualLevel, it).toString() }
                         )
                     }
                 }
+            } catch (e: IOException) {
+                // 网络不通：有完整缓存就直接用，不必把剩下几档的超时也等完。服务端已经答复过
+                // （lastItem 非空，如某档无权益）就不算断网，不拿缓存绕过它的判定。
+                val offline = if (lastItem == null) PlaybackCache.findOffline(songId, requestedLevel) else null
+                offline?.let { cached ->
+                    Log.i(TAG, "offline playback songId=$songId level=${cached.level}")
+                    return@withContext SongUrlResult(
+                        url = cached.url,
+                        actualLevel = cached.level,
+                        // 缓存档位可能低于请求档位，那不是账号封顶，不能触发「音质受限」提示。
+                        requestedLevel = cached.level,
+                        item = PlaybackItem(url = cached.url, code = 200, level = cached.level),
+                        privilege = privilege,
+                        cacheKey = cached.cacheKey
+                    )
+                }
+                Log.w(TAG, "fetch failed for level=$tryLevel", e)
             } catch (e: Exception) {
                 Log.w(TAG, "fetch failed for level=$tryLevel", e)
             }

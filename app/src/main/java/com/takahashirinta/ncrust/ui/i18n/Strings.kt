@@ -53,6 +53,9 @@ data class Strings(
     val clearCache: String,
     val clearCacheConfirm: String,
     val cacheCleared: String,
+    val playbackCacheTitle: String,
+    val playbackCacheDescription: String,
+    val playbackCacheOff: String,
 
     // Home screen
     val dailySongsTitle: String,
