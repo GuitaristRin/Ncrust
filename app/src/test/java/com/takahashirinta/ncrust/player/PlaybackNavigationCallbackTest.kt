@@ -2,6 +2,7 @@ package com.takahashirinta.ncrust.player
 
 import android.app.Application
 import android.content.SharedPreferences
+import androidx.media3.common.C
 import com.takahashirinta.ncrust.QueueModes
 import com.takahashirinta.ncrust.ui.viewmodel.PlayerViewModel
 import org.junit.After
@@ -75,5 +76,18 @@ class PlaybackNavigationCallbackTest {
         assertEquals(0, currentIndex)
         assertEquals(0, manualNext)
         assertEquals(1, ended)
+    }
+
+    /** 未开播就点歌词跳转时，播放器还没有媒体，时长是 TIME_UNSET。 */
+    @Test
+    fun `unknown duration is published as zero so play still loads the song`() {
+        val player = player()
+
+        PlaybackService.onProgressUpdate!!.invoke(59_000L, C.TIME_UNSET)
+
+        assertEquals(59_000L, player.currentPosition.value)
+        // togglePlayPause 以 0 判断「还没加载」；负值既会显示成乱码，也会让播放键失灵。
+        assertEquals(0L, player.duration.value)
+        assertEquals(0f, player.progress.value, 0f)
     }
 }

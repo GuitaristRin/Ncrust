@@ -131,7 +131,10 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
             .getSharedPreferences("ncrust_settings", 0)
             .getBoolean("lyrics_translation", true)
 
-        PlaybackService.onProgressUpdate = { pos, dur ->
+        PlaybackService.onProgressUpdate = { pos, rawDuration ->
+            // 没有媒体时 ExoPlayer 报 TIME_UNSET（极大的负数）。统一成 0，即「还没加载」：
+            // 否则剩余时间显示乱码，togglePlayPause 也会对空播放器发 resume。
+            val dur = rawDuration.coerceAtLeast(0L)
             currentPosition.value = pos
             duration.value = dur
             progress.value = if (dur > 0) pos.toFloat() / dur.toFloat() else 0f
