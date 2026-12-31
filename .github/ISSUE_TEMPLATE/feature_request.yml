@@ -1,0 +1,28 @@
+name: 功能建议 / Feature request
+description: 建议改进或新增能力 / Suggest an improvement
+labels:
+  - enhancement
+body:
+  - type: dropdown
+    id: platform
+    attributes:
+      label: 平台 / Platform
+      multiple: true
+      options:
+        - Android
+        - Windows
+        - Linux
+        - Lumia 950
+        - Walkman (Android 4)
+    validations:
+      required: true
+  - type: textarea
+    id: problem
+    attributes:
+      label: 现在哪里不方便 / What is difficult today
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: 希望它怎么工作 / How it should work

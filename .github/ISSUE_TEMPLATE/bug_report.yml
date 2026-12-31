@@ -1,0 +1,48 @@
+name: 问题报告 / Bug report
+description: 报告可复现的问题 / Report a reproducible problem
+labels:
+  - bug
+body:
+  - type: dropdown
+    id: platform
+    attributes:
+      label: 平台 / Platform
+      options:
+        - Android
+        - Windows
+        - Linux
+        - Lumia 950
+        - Walkman (Android 4)
+        - 其他 / Other
+    validations:
+      required: true
+  - type: input
+    id: environment
+    attributes:
+      label: 应用版本、系统与设备 / App version, OS and device
+      placeholder: "Ncrust 1.5.0, Android 16, Sony XQ-ES72"
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: 怎么复现 / Steps to reproduce
+      placeholder: |
+        1.
+        2.
+    validations:
+      required: true
+  - type: textarea
+    id: behavior
+    attributes:
+      label: 实际发生了什么，期望是什么 / Actual and expected behavior
+    validations:
+      required: true
+  - type: textarea
+    id: evidence
+    attributes:
+      label: 截图、录屏或日志 / Screenshots, recordings or logs
+      description: >-
+        这里是公开页面。请先去掉 Cookie（MUSIC_U）、令牌和个人信息；1.5.0 及更早版本的安卓日志含有歌名。
+        This page is public. Remove cookies (MUSIC_U), tokens and personal data first;
+        Android logs from 1.5.0 and earlier contain song titles.

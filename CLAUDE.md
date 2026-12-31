@@ -94,6 +94,24 @@ Conventional Commits, lowercase type prefix, Chinese subject:
   Lumia changes use `(lumia)`; the Android 4 line uses `(walkman)`; Linux changes use `(linux)` (implementation established 2026-12-10 in `rust/`).
 - **Tags:** releases ride a rolling multi-platform train tagged `CrateStack-YYYYMMDD<A..Z>` (assets named `ncrust-[platform]-[arch]-[version]`, indexed by the train's `manifest.json`); legacy per-platform tags (`v1.3.1`, `win-v1.0.0`, …) stay untouched for history.
 
+## Issues, Pull Requests & Verification
+
+Repository-wide. Adopted from #49 / PR #50 where it does not conflict with the rules above; the owner's existing conventions win (proactive local commits, no mandatory issue-first flow, no vendored skill set or decision-note tree).
+
+- **Check for someone already on it.** Before working on an issue, read its comments and open PRs. If another person has claimed it (`/claim` or equivalent) and was active in the last 14 days, or has an open PR, report that instead of starting parallel work. Claiming is a courtesy for contributors, not a precondition.
+- **Remote writes need explicit authorization**: push, issue / PR comments, closing issues, merging, tags and releases. Before pushing, review every outgoing commit, not just the net diff — a secret added and later deleted is still published.
+- **Uncommitted work that is not yours stays untouched.** Stage by explicit path; if it blocks the task, use a separate `git worktree`.
+- **State the evidence level**: source review / compiles / unit test / emulator / real device / real account. Never let a lower level stand in for a higher one; write 「未运行」 with the reason when a check was skipped.
+- **Nothing identifying in tracked files or logs**: cookies, tokens, signing keys, adb serials, personal paths, song titles in logs that users are asked to post.
+- **Reviewing a PR**: only findings the PR introduces or worsens, each with a concrete trigger and impact. Pre-existing problems are reported separately, not made a condition of merging.
+
+| Change | Minimum check |
+|---|---|
+| `app/` | `./gradlew :app:testDebugUnitTest :app:assembleDebug` |
+| `windows/` | `dotnet test windows/tests/Ncrust.Core.Tests`; App changes also need the MSBuild Release build (`windows/AGENTS.md`) |
+| `rust/` | `cargo test` and `cargo clippy --all-targets` in `rust/` |
+| `spec/` fixtures | the fixture tests of every platform that consumes them |
+
 ## What This App Is
 
 Ncrust is a third-party NetEase Cloud Music (网易云音乐) Android client built around three design priorities:
