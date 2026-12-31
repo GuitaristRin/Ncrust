@@ -10,7 +10,7 @@ Android · Kotlin + Jetpack Compose + Media3 ｜ Windows · C# + UWP + WinUI 2 �
 
 平台主线：Windows（C#/WinUI）、Android（Kotlin）、Linux（Rust/Kanesumi）、Lumia 950（C++/WinUI）、Android 4 极简版。当前实现与计划状态见 [平台规划](docs/PLATFORMS.md)；Lumia 原型在 `lumia/`；Linux 的 Rust/Kanesumi 原型闭环已在 `rust/` 落地（见 [rust/README.md](rust/README.md)），Android 4 尚只有任务书。当前先推进 Ncrust，Ritsudou 的独立技术方向暂缓。
 
-[![Version](https://img.shields.io/badge/version-1.5.0-brightgreen?style=flat-square)](https://github.com/GuitaristRin/Ncrust/releases)
+[![Version](https://img.shields.io/badge/version-1.5.1-brightgreen?style=flat-square)](https://github.com/GuitaristRin/Ncrust/releases)
 [![APK](https://img.shields.io/badge/APK-4.4%20MB-blue?style=flat-square)](https://github.com/GuitaristRin/Ncrust/releases)
 [![API](https://img.shields.io/badge/API-24%2B-green?style=flat-square&logo=android)](https://developer.android.com)
 [![Kotlin](https://img.shields.io/badge/Kotlin-1.9.24-purple?style=flat-square&logo=kotlin)](https://kotlinlang.org)
@@ -258,6 +258,7 @@ Windows 客户端在本仓库的 [`windows/`](windows/) 目录，用 **C# + UWP 
 | v1.3.1 | 2026-09-11 | 车机（Android Auto / AAOS）媒体源与浏览树、浅色模式与主题模式切换、扫码登录重构（平板扫码 + 手机扫码授权平板 + weapi 加密修正）、冷启动与歌词性能优化、播放卡与浅色修复 |
 | v1.4.0 | 2026-10-15 | 应用内更新检查与下载安装、小屏高度档、收藏 / 登录 / 播放上报修复、播放性能第二轮、无缝播放默认关闭 |
 | **v1.5.0** | **2026-12-09** | **Kanesumi 2026-12 新视觉（InfoBar / Expander / Pivot / AutoSuggestBox / RadioButton）、睡眠定时器、#47 底栏间隙、#46 歌词一行多时间戳、#37 Pad 控件重叠、#45 登录掉线（Set-Cookie 轮换持久化）** |
+| **v1.5.1** | **2026-12-31** | **首页磁贴拼贴与大字页头、自绘单线图标、歌词逐行滑动与切歌过渡、可选播放缓存（默认关闭）、播放器拖拽与展开性能、长按菜单与底栏残线修复、登录 cookie 不进系统备份** |
 | **v1.3.2** | **2026-09-28** | **无缝播放元数据串歌修复（以 MediaItem 身份为准）、收藏同步可观测化（云端读失败不再清空本地、点赞待同步状态）、歌曲分享出口与外部链接 / 分享接收；当日晚间原地更换资产，追加 release 冷启动闪退修复（会话改显式键信封落盘）** |
 | Windows v1.0.0 | 2026-09-27 | Windows 端首个正式版（UWP + WinUI 2）：与 Android 主干功能对齐、`.appinstaller` 自动更新、10 段均衡器 |
 
