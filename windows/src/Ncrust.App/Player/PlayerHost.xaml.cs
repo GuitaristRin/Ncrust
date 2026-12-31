@@ -335,8 +335,17 @@ namespace Ncrust.Player
         /// </summary>
         private void ApplyFullscreenScale(double width, double height)
         {
-            // 封面：受屏幕宽与短边约束；1920x1080 上约 640。
-            var cover = Math.Max(280, Math.Floor(Math.Min(width * 0.34, Math.Min(height * 0.62, 720))));
+            // 上下留白 + 「信息 + 控件」的实测高度：封面必须让出这些，否则整个舞台比窗口高，
+            // 底部的时间 / 音量行会被窗口边缘切掉（负责人 2026-12-10 反馈「有部分文字切进去了」）。
+            var topMargin = Math.Floor(height * 0.07);
+            var bottomMargin = Math.Floor(height * 0.05);
+            var below = InfoText.ActualHeight > 0 && ControlsPanel.ActualHeight > 0
+                ? InfoText.ActualHeight + InfoText.Margin.Top + ControlsPanel.ActualHeight + ControlsPanel.Margin.Top
+                : height * 0.32;
+
+            // 封面：受屏幕宽、可用高度与上限约束；1920x1080 上约 560~620。
+            var cover = Math.Floor(Math.Min(width * 0.34, Math.Min(height * 0.62, height - topMargin - bottomMargin - below)));
+            cover = Math.Max(240, Math.Min(720, cover));
             var gap = Math.Floor(cover * 0.16);
             var right = Math.Floor(Math.Min(width * 0.34, cover * 1.05));
 
@@ -350,10 +359,11 @@ namespace Ncrust.Player
             SideTabs.Width = right + 12;
             ControlsPanel.Width = cover;
             InfoText.Width = cover;
-            Stage.Margin = new Thickness(0, Math.Floor(height * 0.08), 0, Math.Floor(height * 0.05));
+            Stage.Margin = new Thickness(0, topMargin, 0, bottomMargin);
 
-            // 字号跟着封面走（卡片的设计封面是 320：320 → 1 倍，640 → 2 倍）。
-            var k = cover / 320.0;
+            // 字号跟着封面走（卡片的设计封面是 320：320 → 1 倍，640 → 2 倍），封顶 1.6 倍：
+            // 再大歌词一屏只剩两行、歌名也顶到封面边上，反而不像「放大版」。
+            var k = Math.Min(1.6, cover / 320.0);
             CardTitle.FontSize = _titleSize * k;
             CardArtist.FontSize = _artistSize * k;
             CardAlbum.FontSize = _albumSize * k;
