@@ -81,8 +81,10 @@
           图层顺序：**卡片之下**（全屏时卡片背景透明，露出这一层）、唯一封面之下。
           透明度由 Fullscreen 驱动；XAML 里先 Collapsed，合成接管之前露出来会闪一块底色。
         -->
+        <!-- 自带不透明底色：封面还没到或取不到时，这一层没有图，会透出后面的页面与侧栏。 -->
         <Grid
             x:Name="FullscreenBackdrop"
+            Background="{ThemeResource KBackgroundBrush}"
             IsHitTestVisible="False"
             Visibility="Collapsed">
             <!-- 远层的不透明度由 Drift 表达式驱动，XAML 里不给初值，否则会被当成固定值。 -->
