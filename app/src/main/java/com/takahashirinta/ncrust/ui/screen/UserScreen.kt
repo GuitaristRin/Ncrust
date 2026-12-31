@@ -45,6 +45,7 @@ import com.takahashirinta.ncrust.player.SleepTimer
 import com.takahashirinta.ncrust.network.RetrofitClient
 import com.takahashirinta.ncrust.power.BackgroundActivity
 import com.takahashirinta.ncrust.ui.BottomOverlayInsetDp
+import com.takahashirinta.ncrust.ui.components.PageHeading
 import com.takahashirinta.ncrust.ui.components.QrAuthorizeScreen
 import com.takahashirinta.ncrust.ui.components.QrLoginDialog
 import com.takahashirinta.ncrust.ui.components.UpdateAvailableBanner
@@ -239,21 +240,9 @@ fun UserScreen(
         contentPadding = PaddingValues(bottom = BottomOverlayInsetDp),
         flingBehavior = rememberMetroFlingBehavior()
     ) {
-        // Groove 大字页头。
         item {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    
-                    .padding(start = 16.dp, top = 20.dp, bottom = 8.dp)
-            ) {
-                MetroText(
-                    strings.tabUser,
-                    color = LocalMetroColors.current.onBackground,
-                    style = LocalMetroTypography.current.pageHeading,
-                )
-            }
-            Spacer(Modifier.height(12.dp))
+            PageHeading(strings.tabUser)
+            Spacer(Modifier.height(8.dp))
         }
 
         // 发现新版本：用户页顶部一行（不弹窗、不发通知的落点）。「稍后」过的版本不再出现，

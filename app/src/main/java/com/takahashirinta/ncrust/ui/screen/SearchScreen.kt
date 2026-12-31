@@ -39,6 +39,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import coil.compose.AsyncImage
 import com.takahashirinta.ncrust.library.LibraryManager
 import com.takahashirinta.ncrust.library.SearchHistoryManager
+import com.takahashirinta.ncrust.ui.components.PageHeading
 import com.takahashirinta.ncrust.ui.components.PlaylistArtwork
 import com.takahashirinta.ncrust.ui.components.PlaylistMenuTarget
 import com.takahashirinta.ncrust.network.SongItem
@@ -137,18 +138,7 @@ fun SearchScreen(
     Box(modifier = Modifier.fillMaxSize()) {
         // 背景由 MainScreen 外层 Box 统一填充，此处不重复画一层
         Column(modifier = Modifier.fillMaxSize()) {
-            // 页头：与其他主页面同一 34sp 节奏（系统栏由 MainScreen 统一 padding）。
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(start = 16.dp, top = 20.dp, bottom = 4.dp)
-            ) {
-                MetroText(
-                    strings.tabSearch,
-                    color = LocalMetroColors.current.onBackground,
-                    style = LocalMetroTypography.current.pageHeading,
-                )
-            }
+            PageHeading(strings.tabSearch)
             // Search input（2026-12-09 视觉方案：UWP AutoSuggestBox 形态）。
             // 建议就地展开、点选回填，不做浮层——浮层在真机上会和输入法争高度。
             // 历史条目名当建议源，保留原有 500ms 防抖实时搜索行为不变。

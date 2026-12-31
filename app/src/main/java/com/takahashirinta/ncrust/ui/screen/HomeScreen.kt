@@ -3,11 +3,9 @@ package com.takahashirinta.ncrust.ui.screen
 import android.graphics.drawable.BitmapDrawable
 import android.content.Context
 import androidx.compose.animation.Crossfade
-import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
@@ -20,10 +18,7 @@ import androidx.compose.material.icons.filled.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.text.style.TextOverflow
@@ -52,6 +47,9 @@ import io.github.takahashirinta.kanesumi.core.theme.LocalMetroColors
 import io.github.takahashirinta.kanesumi.core.theme.LocalMetroTypography
 import io.github.takahashirinta.kanesumi.core.theme.MetroIcon
 import io.github.takahashirinta.kanesumi.core.theme.MetroText
+import com.takahashirinta.ncrust.ui.components.HomeMosaic
+import com.takahashirinta.ncrust.ui.components.HomeTile
+import com.takahashirinta.ncrust.ui.components.PageHeading
 import com.takahashirinta.ncrust.ui.components.PlayAllButton
 import com.takahashirinta.ncrust.ui.components.SongCard
 import com.takahashirinta.ncrust.ui.components.SongCardStyle
@@ -61,6 +59,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import android.widget.Toast
+import java.util.Calendar
 
 // 新歌速递容量：一次装够，不做分页。首页只是一瞥的展示位，
 // 不是深度浏览入口——用户想探索会去搜索/歌单。
@@ -104,9 +103,7 @@ fun HomeScreen(
     val isWide = LocalConfiguration.current.screenWidthDp >= 600
     val coroutineScope = rememberCoroutineScope()
 
-    // 私人 FM 电台卡需要登录用户资料: 昵称(卡标题"xx的电台") + 头像(取强调色做封面)。
-    // 电台卡**常驻**——资料拿不到也照常显示(标题回退通用文案), 不再因此整卡消失。
-    var fmProfile by remember { mutableStateOf(ContentCache.userProfile) }
+    // 私人 FM 磁贴用头像取的强调色铺底；资料拿不到也照常显示。
     // 头像主色调(Palette), 取不到就回退中性底色(不借用 Ncrust 主题色)
     var fmAccent by remember { mutableStateOf<Color?>(null) }
     val fmContext = androidx.compose.ui.platform.LocalContext.current
@@ -114,7 +111,6 @@ fun HomeScreen(
         val profile = ContentCache.userProfile
             ?: runCatching { PlaylistApi.getUserProfile() }.getOrNull()
         if (profile != null && profile.userId > 0) {
-            fmProfile = profile
             ContentCache.userProfile = profile
             val accent = runCatching { extractAvatarAccent(fmContext, profile.avatarUrl) }.getOrNull()
             if (accent != null) fmAccent = accent
@@ -177,6 +173,12 @@ fun HomeScreen(
     }
 
     val context = androidx.compose.ui.platform.LocalContext.current
+    val tileColor = LocalMetroColors.current.surfaceVariant
+    // 日期跟着列表走：进程常驻过夜时，旧列表不会配上新日期。
+    val today = remember(dailySongs) { Calendar.getInstance().get(Calendar.DAY_OF_MONTH).toString() }
+    // 主角区固定三块；推荐歌单补足剩下的位置，横滑行从其后开始，不重复展示。
+    val mosaicFree = 3 - (if (dailySongs.isNotEmpty()) 1 else 0) - (if (onPlayFm != null) 1 else 0)
+    val featured = remember(playlists, mosaicFree) { playlists.take(mosaicFree) }
 
     fun songMenu(song: SongItem): List<SongMenuAction> = listOf(
         SongMenuAction(Icons.Default.LibraryAdd, strings.actionAddToLibrary) {
@@ -209,21 +211,18 @@ fun HomeScreen(
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                     flingBehavior = rememberMetroFlingBehavior()
                 ) {
-                    // Groove 风页头：statusBar + 大字页面名，代替 TopAppBar。
                     item(span = { GridItemSpan(maxLineSpan) }) {
-                        Column(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                
-                                .padding(start = 16.dp, top = 20.dp, bottom = 8.dp)
-                        ) {
-                            MetroText(
-                                strings.tabHome,
-                                color = LocalMetroColors.current.onBackground,
-                                style = LocalMetroTypography.current.pageHeading,
-                            )
+                        PageHeading(strings.tabHome) {
+                            // 手动刷新（#26）：三个分区一起重新拉取，按 key 平滑替换。
+                            MetroIconButton(onClick = { loadDailySongs(); loadPlaylists(); loadNewSongs() }) {
+                                MetroIcon(
+                                    Icons.Default.Refresh,
+                                    contentDescription = strings.refreshLabel,
+                                    tint = LocalMetroColors.current.onSurfaceVariant,
+                                    size = 22.dp
+                                )
+                            }
                         }
-                        Spacer(Modifier.height(4.dp))
                     }
 
                     // 登录失效横幅：放在页头之下、内容之上（列表第一个内容项），点击进登录流程。
@@ -233,25 +232,38 @@ fun HomeScreen(
                         }
                     }
 
-                    // 每日推荐：横滑大 tile；点击整块进入播放。
-                    if (dailySongs.isNotEmpty()) {
-                        item(span = { GridItemSpan(maxLineSpan) }) {
-                            SectionHeader(
+                    // 主角区：每日推荐（整组播放）+ 私人 FM + 首个推荐歌单。
+                    // FM 磁贴常驻，不依赖推荐数据或用户资料是否拿到。
+                    item(span = { GridItemSpan(maxLineSpan) }) {
+                        HomeMosaic(buildList {
+                            if (dailySongs.isNotEmpty()) add(HomeTile(
                                 title = strings.dailySongsTitle,
-                                onPlayAll = { onPlayDailyAll?.invoke(dailySongs) },
-                                actions = {
-                                    // 手动刷新每日推荐(#26):重新拉取并 diff 平滑替换
-                                    MetroIconButton(onClick = { loadDailySongs() }) {
-                                        MetroIcon(
-                                            Icons.Default.Refresh,
-                                            contentDescription = strings.refreshLabel,
-                                            tint = LocalMetroColors.current.onSurfaceVariant,
-                                            size = 22.dp
-                                        )
-                                    }
-                                }
-                            )
-                        }
+                                color = tileColor,
+                                coverUrl = dailySongs.first().album?.picUrl,
+                                numeral = today,
+                                plays = true,
+                                onClick = { onPlayDailyAll?.invoke(dailySongs) }
+                            ))
+                            if (onPlayFm != null) add(HomeTile(
+                                title = strings.fmRadioTitleGeneric,
+                                color = fmAccent ?: tileColor,
+                                waveform = true,
+                                plays = true,
+                                onClick = { onPlayFm() }
+                            ))
+                            featured.forEach { pl ->
+                                add(HomeTile(
+                                    title = pl.name,
+                                    color = tileColor,
+                                    coverUrl = pl.coverUrl,
+                                    onClick = { onPlaylistClick(pl.id) },
+                                    onLongClick = { onShowPlaylistMenu(PlaylistMenuTarget(pl.id, pl.name, pl.coverUrl, pl.trackCount)) }
+                                ))
+                            }
+                        })
+                    }
+
+                    if (dailySongs.isNotEmpty()) {
                         // 非 Valid（含未登录/已失效）时说明这不是个性化推荐。
                         if (!sessionValid) {
                             item(span = { GridItemSpan(maxLineSpan) }) {
@@ -264,12 +276,7 @@ fun HomeScreen(
                             }
                         }
                         item(span = { GridItemSpan(maxLineSpan) }) {
-                            LazyRow(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(2.dp),
-                                contentPadding = PaddingValues(horizontal = 0.dp),
-                                flingBehavior = rememberMetroFlingBehavior()
-                            ) {
+                            HubRow {
                                 items(dailySongs.take(12), key = { it.id }) { song ->
                                     DailySongTile(
                                         song = song,
@@ -281,29 +288,13 @@ fun HomeScreen(
                         }
                     }
 
-                    // 推荐歌单：横滑大 tile。私人 FM 电台卡**常驻首位**——
-                    // 不再依赖推荐歌单是否拉到、也不依赖用户资料是否拿到。
-                    if (onPlayFm != null) {
+                    if (playlists.size > featured.size) {
                         item(span = { GridItemSpan(maxLineSpan) }) {
                             SectionHeader(title = strings.recommendPlaylistTitle)
                         }
                         item(span = { GridItemSpan(maxLineSpan) }) {
-                            LazyRow(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(2.dp),
-                                flingBehavior = rememberMetroFlingBehavior()
-                            ) {
-                                item(key = "fm") {
-                                    FmRadioTile(
-                                        title = fmProfile?.nickname?.takeIf { it.isNotEmpty() }
-                                            ?.let { strings.fmRadioTitle(it) }
-                                            ?: strings.fmRadioTitleGeneric,
-                                        accent = fmAccent ?: LocalMetroColors.current.surfaceVariant,
-                                        subtitle = strings.fmRadioSubtitle,
-                                        onClick = { onPlayFm() }
-                                    )
-                                }
-                                items(playlists, key = { it.id }) { pl ->
+                            HubRow {
+                                items(playlists.drop(featured.size), key = { it.id }) { pl ->
                                     PlaylistTile(
                                         playlist = pl,
                                         onClick = { onPlaylistClick(pl.id) },
@@ -347,41 +338,28 @@ fun HomeScreen(
 
 /**
  * 分区标题：Kanesumi 枢纽（Hub）版式 —— subtitle 20sp Regular、左对齐 16dp、
- * 上留白 24dp / 下留白 8dp；右侧可选"播放全部"按钮 + 自定义动作。
- *
- * 2026-12-09 视觉方案：标题从 title(24sp) 降到 subtitle(20sp)，让页头（34sp）与
- * 内容层级拉开；24dp/8dp 的节奏与 Kanesumi `metroHubSection` 一致。
+ * 上留白 24dp / 下留白 8dp，与 Kanesumi `metroHubSection` 一致。
  */
 @Composable
-private fun SectionHeader(
-    title: String,
-    onPlayAll: (() -> Unit)? = null,
-    actions: @Composable RowScope.() -> Unit = {}
-) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(start = 16.dp, end = 8.dp, top = 24.dp, bottom = 8.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        MetroText(
-            title,
-            color = LocalMetroColors.current.onBackground,
-            style = LocalMetroTypography.current.subtitle,
-            modifier = Modifier.weight(1f)
-        )
-        actions()
-        if (onPlayAll != null) {
-            MetroIconButton(onClick = onPlayAll) {
-                MetroIcon(
-                    Icons.Default.PlayArrow,
-                    contentDescription = LocalStrings.current.playAllButton,
-                    tint = LocalMetroColors.current.primary,
-                    size = 28.dp,
-                )
-            }
-        }
-    }
+private fun SectionHeader(title: String) {
+    MetroText(
+        title,
+        color = LocalMetroColors.current.onBackground,
+        style = LocalMetroTypography.current.subtitle,
+        modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 24.dp, bottom = 8.dp)
+    )
+}
+
+/** 枢纽分区的横滑行：首块对齐 16dp 标题线，右缘溢出屏幕暗示还能滑（同 `metroHubSection`）。 */
+@Composable
+private fun HubRow(content: LazyListScope.() -> Unit) {
+    LazyRow(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        contentPadding = PaddingValues(horizontal = 16.dp),
+        flingBehavior = rememberMetroFlingBehavior(),
+        content = content
+    )
 }
 
 /** 每日推荐大 tile：160dp 方封面，下方歌名 + 歌手。 */
@@ -406,16 +384,14 @@ private fun DailySongTile(song: SongItem, onClick: () -> Unit, onLongClick: () -
             color = LocalMetroColors.current.onBackground,
             style = LocalMetroTypography.current.caption,
             maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.padding(horizontal = 6.dp)
+            overflow = TextOverflow.Ellipsis
         )
         MetroText(
             song.artists?.joinToString("/") { it.name } ?: strings.unknownArtist,
             color = LocalMetroColors.current.onSurfaceVariant,
             style = LocalMetroTypography.current.label,
             maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.padding(horizontal = 6.dp)
+            overflow = TextOverflow.Ellipsis
         )
     }
 }
@@ -483,90 +459,12 @@ private fun PlaylistTile(playlist: PlaylistApi.PlaylistCard, onClick: () -> Unit
             color = LocalMetroColors.current.onBackground,
             style = LocalMetroTypography.current.caption,
             maxLines = 2,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.padding(horizontal = 6.dp)
+            overflow = TextOverflow.Ellipsis
         )
         MetroText(
             strings.trackCountSongs(playlist.trackCount),
             color = LocalMetroColors.current.onSurfaceVariant,
-            style = LocalMetroTypography.current.label,
-            modifier = Modifier.padding(horizontal = 6.dp)
-        )
-    }
-}
-
-/**
- * 私人 FM 电台大 tile：形制同 PlaylistTile，封面为 Metro 风格图形——
- * 整块用**用户头像提取的强调色**铺底，中央是一枚**对称音频波形**记号
- * (以中线为轴上下等幅的方端竖条，包络中间高两侧收)，无文字、无圆角；
- * 记号颜色按底色明度取黑/白以保证对比。
- */
-@Composable
-private fun FmRadioTile(
-    title: String,
-    accent: Color,
-    subtitle: String,
-    onClick: () -> Unit
-) {
-    // 波形记号颜色只看与**底色 accent** 的对比，不能跟随主题明暗：
-    // 浅色主题下 onBackground 是近黑，压在深色头像强调色上会看不见。
-    // 深色主题用白、浅色主题用米色(主题背景色)。
-    val isLightTheme = LocalMetroColors.current.background.luminance() > 0.5f
-    val onAccent = when {
-        accent.luminance() > 0.5f -> Color.Black
-        isLightTheme -> LocalMetroColors.current.background
-        else -> Color.White
-    }
-    Column(modifier = Modifier.width(160.dp).clickable { onClick() }) {
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .aspectRatio(1f)
-                .background(accent)
-        ) {
-            // 对称音频波形：5 根方端竖条，包络 0.5→1→0.5，中线上下等幅。
-            // 方端(非圆角)贴合 Kanesumi；包络收口让记号有"声音起伏"而不呆板。
-            Canvas(modifier = Modifier.fillMaxSize()) {
-                val w = size.width
-                val h = size.height
-                val cx = w / 2f
-                val cy = h * 0.45f
-                val envelope = floatArrayOf(0.5f, 0.82f, 1f, 0.82f, 0.5f)
-                val barW = w * 0.085f
-                val gap = w * 0.055f
-                val maxHalf = h * 0.22f
-                val totalW = envelope.size * barW + (envelope.size - 1) * gap
-                var x = cx - totalW / 2f
-                envelope.forEach { f ->
-                    val half = maxHalf * f
-                    drawRect(
-                        color = onAccent,
-                        topLeft = Offset(x, cy - half),
-                        size = Size(barW, half * 2f)
-                    )
-                    x += barW + gap
-                }
-            }
-            PlayAllButton(
-                modifier = Modifier.align(Alignment.BottomEnd).padding(6.dp),
-                size = 34.dp,
-                onClick = onClick
-            )
-        }
-        Spacer(Modifier.height(6.dp))
-        MetroText(
-            title,
-            color = LocalMetroColors.current.onBackground,
-            style = LocalMetroTypography.current.caption,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.padding(horizontal = 6.dp)
-        )
-        MetroText(
-            subtitle,
-            color = LocalMetroColors.current.onSurfaceVariant,
-            style = LocalMetroTypography.current.label,
-            modifier = Modifier.padding(horizontal = 6.dp)
+            style = LocalMetroTypography.current.label
         )
     }
 }

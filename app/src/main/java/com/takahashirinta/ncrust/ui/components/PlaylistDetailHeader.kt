@@ -16,7 +16,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.takahashirinta.ncrust.ui.i18n.LocalStrings
 import io.github.takahashirinta.kanesumi.controls.MetroButton
 import io.github.takahashirinta.kanesumi.controls.MetroDropdownMenu
@@ -51,7 +50,7 @@ fun PlaylistDetailHeader(
     val metadata: @Composable ColumnScope.() -> Unit = {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
             Column(Modifier.weight(1f)) {
-                MetroText(title, style = type.title.copy(fontSize = 26.sp), maxLines = 3, overflow = TextOverflow.Ellipsis)
+                MetroText(title, style = detailTitleStyle(title), maxLines = 3, overflow = TextOverflow.Ellipsis)
                 Spacer(Modifier.height(6.dp))
                 MetroText(listOfNotNull(privacy, s.trackCountSongs(trackCount)).joinToString(" · "),
                     style = type.caption, color = colors.onSurfaceVariant)

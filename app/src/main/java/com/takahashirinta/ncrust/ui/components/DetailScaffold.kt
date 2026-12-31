@@ -37,6 +37,7 @@ import io.github.takahashirinta.kanesumi.anim.sokuou.SokuouTweens
 import io.github.takahashirinta.kanesumi.anim.sokuou.rememberMetroFlingBehavior
 import io.github.takahashirinta.kanesumi.controls.MetroProgressIndicator
 import io.github.takahashirinta.kanesumi.core.theme.LocalMetroColors
+import io.github.takahashirinta.kanesumi.core.theme.LocalMetroTypography
 import io.github.takahashirinta.kanesumi.core.theme.MetroText
 import io.github.takahashirinta.kanesumi.structure.MetroTopScrim
 import com.takahashirinta.ncrust.ui.i18n.LocalStrings
@@ -287,7 +288,7 @@ private fun DetailHeaderInfoRow(
             MetroText(
                 title,
                 color = LocalMetroColors.current.onBackground,
-                style = TextStyle(fontSize = 26.sp, fontWeight = FontWeight.Normal),
+                style = detailTitleStyle(title),
                 maxLines = 3,
                 overflow = TextOverflow.Ellipsis
             )
@@ -296,7 +297,7 @@ private fun DetailHeaderInfoRow(
                 MetroText(
                     subtitle,
                     color = LocalMetroColors.current.primary,
-                    style = TextStyle(fontSize = 14.sp),
+                    style = LocalMetroTypography.current.body,
                     modifier = if (onSubtitleClick != null)
                         Modifier.clickable(
                             interactionSource = remember { MutableInteractionSource() },
@@ -308,7 +309,7 @@ private fun DetailHeaderInfoRow(
             }
             infoLines.forEach { line ->
                 Spacer(Modifier.height(3.dp))
-                MetroText(line, color = LocalMetroColors.current.onSurfaceVariant, style = TextStyle(fontSize = 13.sp))
+                MetroText(line, color = LocalMetroColors.current.onSurfaceVariant, style = LocalMetroTypography.current.label)
             }
         }
         if (onPlayAll != null) {
