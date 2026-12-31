@@ -192,7 +192,7 @@ namespace Ncrust.Playback
             _dispatcher = CoreApplication.MainView.CoreWindow.Dispatcher;
 
             _player.AudioCategory = MediaPlayerAudioCategory.Media;
-            _player.CommandManager.IsEnabled = true;
+            RouteMediaCommands(_player.CommandManager);
             _list.ShuffleEnabled = false;
             _list.AutoRepeatEnabled = false;
             _list.CurrentItemChanged += (sender, args) =>
@@ -235,6 +235,48 @@ namespace Ncrust.Playback
             _player.Source = _list;
             _ticker.Tick += OnTick;
             _ticker.Start();
+        }
+
+        /// <summary>
+        /// 系统媒体命令（键盘媒体键、触摸板手势、耳机按键、系统浮窗）的上一首 / 下一首交给队列决定（#41）。
+        ///
+        /// 默认规则（<see cref="MediaCommandEnablingRule.Auto"/>）按 <see cref="MediaPlaybackList"/>
+        /// 里有没有前后条目来启用按键，而窗口里只有「当前 + 可能预载的下一首」：无缝播放默认关闭时
+        /// 没有下一项，已播条目又会被裁掉，于是两个键在队列明明能前后移动时仍被系统判为不可用。
+        /// </summary>
+        private void RouteMediaCommands(MediaPlaybackCommandManager commands)
+        {
+            commands.IsEnabled = true;
+            commands.NextBehavior.EnablingRule = MediaCommandEnablingRule.Always;
+            commands.PreviousBehavior.EnablingRule = MediaCommandEnablingRule.Always;
+
+            // Handled 必须在事件线程上同步置位，否则列表会按默认行为再跳一次。
+            // deferral 撑到 UI 线程执行完：窗口最小化且暂停时，没有它应用可能先被挂起。
+            commands.NextReceived += (sender, args) =>
+            {
+                args.Handled = true;
+                var deferral = args.GetDeferral();
+                OnUi(() => RunMediaCommand("next", Next, deferral));
+            };
+            commands.PreviousReceived += (sender, args) =>
+            {
+                args.Handled = true;
+                var deferral = args.GetDeferral();
+                OnUi(() => RunMediaCommand("previous", Previous, deferral));
+            };
+        }
+
+        private static void RunMediaCommand(string name, Action command, Windows.Foundation.Deferral deferral)
+        {
+            try
+            {
+                App.Trace($"media command {name}");
+                command();
+            }
+            finally
+            {
+                deferral.Complete();
+            }
         }
 
         /// <summary>按当前队列与模式从当前曲开始播放（替换队列、跳转、后退后调用）。</summary>

@@ -419,7 +419,7 @@ activatable class id 激活音效，类要在 winmd 里可见。构建会自动�
 | F11 | 进入 / 退出真全屏（系统全屏，卡片构图放大）；收起状态下先展开 | 唯一入口 |
 | Esc | 关闭登录层；全屏 → 回卡片；卡片 → 收起 | 逐层退出 |
 | Alt+← / 鼠标侧键 | 后退 | |
-| 媒体键 | 播放控制 | 由 SMTC 自动处理 |
+| 媒体键 / 触摸板切歌手势 / 耳机按键 | 播放控制（窗口在后台也有效） | 播放暂停由 SMTC 自动处理；上一首 / 下一首由 `PlaybackEngine.RouteMediaCommands` 接到队列，**不能退回自动规则**：播放窗口里常常只有当前一首，系统会把两个键判为不可用（#41） |
 
 快捷键挂在 `ShellPage.KeyboardAccelerators` 上，`KeyboardAcceleratorPlacementMode = Hidden`（不弹按键提示）。
 
