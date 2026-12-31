@@ -174,7 +174,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
         // Called on the main thread by ExoPlayer's onMediaItemTransition (AUTO reason).
         // 元数据由 PlaybackService 从真正开始播放的 MediaItem 读出，与音频同源。
         PlaybackService.onSongTransitioned = { now ->
-            Log.d("PlayerViewModel", "songTransitioned auto=${now.auto} songId=${now.songId} title=${now.title}")
+            Log.d("PlayerViewModel", "songTransitioned auto=${now.auto} songId=${now.songId}")
             if (now.songId > 0) {
                 resetLyricsForNewSong()
                 currentSongId.value = now.songId
@@ -399,7 +399,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
         val notice = noticeTracker.skipNotice(songId, songName, reason)
         Log.i(
             "PlayerViewModel",
-            "skip songId=$songId reason=${reason.wire} notice=$notice name=${songName.take(40)}"
+            "skip songId=$songId reason=${reason.wire}"
         )
         _notice.value = notice
     }
@@ -685,7 +685,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
                         getApplication<Application>().startForegroundService(intent)
                     else
                         getApplication<Application>().startService(intent)
-                    Log.d("PlayerViewModel", "Preload enqueued: $title")
+                    Log.d("PlayerViewModel", "Preload enqueued: songId=$songId")
                 }
             } catch (e: CancellationException) {
                 // 被下一次预载取消：**不能**在这里清 currentlyPreloadingSongId——

@@ -390,20 +390,20 @@ class PlaybackService : MediaLibraryService() {
                 }
                 // 没有任何当前项时不预载：此时 addMediaItem 会让预载项成为当前项并自动开播。
                 if (player.mediaItemCount != 1) {
-                    Log.d("PlaybackService", "Skip preload, no current item: $title")
+                    Log.d("PlaybackService", "Skip preload, no current item: songId=$nextSongId")
                     return START_NOT_STICKY
                 }
                 // 同一首已在待播队列里就不再追加：重复项会让元数据/音频错位（旧实现 4 个
                 // 预载入口 + 缓存命中仍入队，常见 [A,B,B] 队列，播到第二个 B 时元数据已跳到 C）。
                 if (nextSongId > 0 && hasUpcomingMediaId(nextSongId)) {
-                    Log.d("PlaybackService", "Skip duplicate preload: $title")
+                    Log.d("PlaybackService", "Skip duplicate preload: songId=$nextSongId")
                     return START_NOT_STICKY
                 }
                 // 提前加载下一首封面: 无缝切换瞬间任务栏直接是新图,
                 // 不再出现"新歌标题 + 上一首封面"的过渡窗口
                 if (artwork.isNotEmpty()) preloadArtwork(artwork, nextSongId)
                 player.addMediaItem(buildMediaItem(nextUrl, nextSongId, title, artist, artwork, actualLevel))
-                Log.d("PlaybackService", "Queued next: $title songId=$nextSongId")
+                Log.d("PlaybackService", "Queued next: songId=$nextSongId")
                 return START_NOT_STICKY
             }
             "pause" -> { player.pause() }
@@ -659,8 +659,8 @@ class PlaybackService : MediaLibraryService() {
     }
 
     private fun playUrl(url: String, songId: Long, title: String, artist: String, artwork: String) {
-        // 只记 songId/标题：取链 URL 带签名参数，不能进 logcat（即便 release 也会打）。
-        Log.d("PlaybackService", "Playing: songId=$songId title=$title")
+        // 只记 songId：取链 URL 带签名参数；歌名是用户的听歌内容，而这份日志会被贴进公开 issue。
+        Log.d("PlaybackService", "Playing: songId=$songId")
         // 手动切歌顶掉无缝队列，预载的下一首封面一并作废。
         preloadedArtworkBitmaps.clear()
         val mediaItem = buildMediaItem(url, songId, title, artist, artwork, "")
