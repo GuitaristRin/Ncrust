@@ -1,5 +1,6 @@
 package com.takahashirinta.ncrust.ui.player
 
+import androidx.compose.animation.Crossfade
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -7,7 +8,9 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.remember
@@ -16,15 +19,17 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.node.Ref
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.takahashirinta.ncrust.lyric.LrcLine
 import com.takahashirinta.ncrust.ui.i18n.LocalStrings
 import com.takahashirinta.ncrust.ui.HeightClass
 import com.takahashirinta.ncrust.ui.LocalHeightClass
+import io.github.takahashirinta.kanesumi.anim.sokuou.SokuouTweens
 import io.github.takahashirinta.kanesumi.controls.MetroLyricLine
-import io.github.takahashirinta.kanesumi.controls.MetroLyricsPanel
 import io.github.takahashirinta.kanesumi.core.theme.LocalMetroColors
 import io.github.takahashirinta.kanesumi.core.theme.MetroText
 import kotlinx.coroutines.delay
@@ -32,8 +37,7 @@ import kotlinx.coroutines.flow.StateFlow
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 
 /**
- * 歌词面板 —— 渲染交给 Kanesumi 的 MetroLyricsPanel(左对齐大字,每行独立
- * 弹簧单位,静态效果 = 原版 LazyColumn 实现)。这里只做播放器侧对接:
+ * 歌词页 —— 渲染与换行动画在 [LyricsPanel]。这里只做播放器侧对接:
  *
  *  - 位置外推:Service 侧刻意保持 2Hz 广播(见 PlaybackService.startProgressUpdates
  *    注释),若直接喂给面板,跨行检测会滞后最多 500ms。这里从最近的真实采样
@@ -60,21 +64,15 @@ fun LyricsView(
 ) {
     val strings = LocalStrings.current
     val heightClass = LocalHeightClass.current
-    if (lyrics.isEmpty()) {
-        if (!isLoading) {
-            Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                MetroText(strings.noLyrics, color = LocalMetroColors.current.onSurfaceVariant, style = TextStyle(fontSize = 18.sp))
-            }
-        }
-        return
-    }
-
     // list 引用保持稳定,让面板的测量缓存以它为 key 不被误清。
     // 翻译按时间戳精确对齐原句(网易 tlyric 与原 lrc 时间戳一致),缺失的行不显示译文。
     val metroLines = remember(lyrics, translatedLyrics, showTranslation) {
         val tMap = if (showTranslation) translatedLyrics.associateBy { it.timeMs } else emptyMap()
         lyrics.map { MetroLyricLine(it.timeMs, it.text, translation = tMap[it.timeMs]?.text ?: "") }
     }
+    // 只在建立新页时读一次，不参与重组。
+    val previousLines = remember { Ref<List<MetroLyricLine>>() }
+    val page = remember(metroLines, isLoading) { LyricsPage(metroLines, isLoading && metroLines.isEmpty()) }
 
     // 订阅位置流:collectAsState 建 State;displayPosition 只在面板 draw/derived
     // 阶段被读,按需写一次也只重算当前行,不触发本 Composable 重组。
@@ -133,48 +131,55 @@ fun LyricsView(
     }
 
     Box(modifier = Modifier.fillMaxSize()) {
-        MetroLyricsPanel(
-            lines = metroLines,
-            currentPositionMillis = { displayPosition.longValue },
-            isVisible = isVisible,
-            forcedScrollTrigger = forcedLocateTrigger,
-            enabled = enabled,
-            onLineClick = if (enabled) { ms ->
-                // 点击行:本地立即定位,不等 2Hz 采样回传,seek 手感即时。
-                anchor.anchorPosMs = ms
-                anchor.anchorNanos = System.nanoTime()
-                displayPosition.longValue = ms
-                onSeekToMs(ms)
-            } else { _ -> },
-            onUserScrolled = onUserScrolled,
-            // 已播/未播行颜色随主题适配：Kanesumi 面板默认写死 White@0.6 / Gray@0.4，
-            // 浅色底上白色已播行会看不见。这里改用语义色。
-            pastLineColor = LocalMetroColors.current.onBackground.copy(alpha = 0.6f),
-            futureLineColor = LocalMetroColors.current.onSurfaceVariant.copy(alpha = 0.4f),
-            fontSize = when (heightClass) {
-                HeightClass.Regular -> 32.sp
-                HeightClass.Compact -> 24.sp
-                HeightClass.Tiny -> 20.sp
-            },
-            lineHeight = when (heightClass) {
-                HeightClass.Regular -> 42.sp
-                HeightClass.Compact -> 32.sp
-                HeightClass.Tiny -> 27.sp
-            },
-            translationFontSize = when (heightClass) {
-                HeightClass.Regular -> 20.sp
-                HeightClass.Compact -> 16.sp
-                HeightClass.Tiny -> 14.sp
-            },
-            translationLineHeight = when (heightClass) {
-                HeightClass.Regular -> 26.sp
-                HeightClass.Compact -> 21.sp
-                HeightClass.Tiny -> 18.sp
-            },
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(horizontal = 20.dp),
-        )
+        val (size, height, subSize, subHeight) = when (heightClass) {
+            HeightClass.Regular -> LyricMetrics(32, 42, 20, 26)
+            HeightClass.Compact -> LyricMetrics(24, 32, 16, 21)
+            HeightClass.Tiny -> LyricMetrics(20, 27, 14, 18)
+        }
+        val textStyle = TextStyle(fontSize = size.sp, lineHeight = height.sp, fontWeight = FontWeight.Bold)
+        val translationStyle = TextStyle(fontSize = subSize.sp, lineHeight = subHeight.sp)
+        // 换歌时 [lyrics] 会先清空再填入。淡出的一方必须留着自己的内容和位置，
+        // 否则淡出的只是一张空白页，看上去就是旧歌词突然消失。
+        Crossfade(targetState = page, animationSpec = SokuouTweens.CoverFade, label = "LyricsPage") { shown ->
+            val live = shown == page
+            if (shown.lines.isEmpty()) {
+                if (!shown.loading) Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    MetroText(strings.noLyrics, color = LocalMetroColors.current.onSurfaceVariant, style = TextStyle(fontSize = 18.sp))
+                }
+                return@Crossfade
+            }
+            // 同一首歌只是开关译文：原地淡换，不重演入场。
+            val rise = remember { previousLines.value?.sameOriginal(shown.lines) != true }
+            val lastPosition = remember { longArrayOf(displayPosition.longValue) }
+            if (live) SideEffect { previousLines.value = shown.lines }
+            LyricsPanel(
+                lines = shown.lines,
+                currentPositionMillis = {
+                    if (live) lastPosition[0] = displayPosition.longValue
+                    lastPosition[0]
+                },
+                isVisible = isVisible,
+                forcedLocateTrigger = forcedLocateTrigger,
+                enabled = enabled && live,
+                onLineClick = { ms ->
+                    // 点击行:本地立即定位,不等 2Hz 采样回传,seek 手感即时。
+                    anchor.anchorPosMs = ms
+                    anchor.anchorNanos = System.nanoTime()
+                    displayPosition.longValue = ms
+                    onSeekToMs(ms)
+                },
+                onUserScrolled = onUserScrolled,
+                currentColor = LocalMetroColors.current.primary,
+                pastColor = LocalMetroColors.current.onBackground.copy(alpha = 0.6f),
+                futureColor = LocalMetroColors.current.onSurfaceVariant.copy(alpha = 0.4f),
+                textStyle = textStyle,
+                translationStyle = translationStyle,
+                rise = rise,
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(horizontal = 20.dp),
+            )
+        }
 
         // 上下边缘淡出,让歌词从黑里浮出来(沿用原实现)
         Box(
@@ -197,6 +202,16 @@ fun LyricsView(
         )
     }
 }
+
+/** 歌词页的一种内容；按值比较，同样的歌词重新发布不会触发淡换。 */
+@Immutable
+private data class LyricsPage(val lines: List<MetroLyricLine>, val loading: Boolean)
+
+private fun List<MetroLyricLine>.sameOriginal(other: List<MetroLyricLine>): Boolean =
+    size == other.size && indices.all { this[it].timestampMillis == other[it].timestampMillis && this[it].text == other[it].text }
+
+/** 原文字号 / 行高、译文字号 / 行高，单位 sp。 */
+private data class LyricMetrics(val size: Int, val height: Int, val subSize: Int, val subHeight: Int)
 
 private class PositionAnchor {
     var anchorPosMs: Long = 0L

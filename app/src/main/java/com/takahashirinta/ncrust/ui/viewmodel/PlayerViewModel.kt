@@ -723,19 +723,19 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
                 if (currentSongId.value == songId) {
                     // 解析是 CPU 活(逐行正则), 放 Default 上跑, 别让主线程在切歌瞬间
                     // 一边处理重组一边解 LRC。
+                    // 原文与译文一起解析、一起发布：译文晚一拍到会把整页歌词往下顶。
+                    val (lrc, tlyric) = withContext(Dispatchers.Default) {
+                        LrcParser.parse(cached.lrc) to LrcParser.parse(cached.tlyric)
+                    }
+                    if (currentSongId.value != songId) return
+                    translatedLyrics.value = tlyric
                     if (cached.lrc.isNotEmpty()) {
-                        lyrics.value = withContext(Dispatchers.Default) { LrcParser.parse(cached.lrc) }
+                        lyrics.value = lrc
                         lyricsSongId.value = songId
                     } else {
                         // 缓存里就是"确无歌词"，保持按钮置灰语义
                         lyricsNoContentSongId.value = songId
                     }
-                    translatedLyrics.value =
-                        if (cached.tlyric.isNotEmpty()) {
-                            withContext(Dispatchers.Default) { LrcParser.parse(cached.tlyric) }
-                        } else {
-                            emptyList()
-                        }
                 }
                 Log.d("PlayerViewModel", "fetchLyrics cache hit id=$songId lrc=${cached.lrc.length}")
                 return
@@ -766,8 +766,14 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
                     // 返回乱序时, 旧请求不得覆盖新歌的歌词/译文
                     if (currentSongId.value == songId && code == 200) {
                         // 同上: 解析放 Default, 避免网络返回后在主线程解 LRC。
+                        val (lrc, tlyric) = withContext(Dispatchers.Default) {
+                            LrcParser.parse(lrcText) to LrcParser.parse(tlyricText)
+                        }
+                        // 解析期间可能已经切歌：不能把旧歌的歌词写给新歌。
+                        if (currentSongId.value != songId) return
+                        translatedLyrics.value = tlyric
                         if (lrcText.isNotEmpty()) {
-                            lyrics.value = withContext(Dispatchers.Default) { LrcParser.parse(lrcText) }
+                            lyrics.value = lrc
                             // 有歌词：标记为"当前歌的歌词就绪"（供 UI 自动回切歌词视图）
                             lyricsSongId.value = songId
                             lyricsNoContentSongId.value = -1L
@@ -775,12 +781,6 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
                             // lrc 为空（确无歌词）: 标记当前歌，UI 置灰歌词按钮。
                             lyricsNoContentSongId.value = songId
                         }
-                        translatedLyrics.value =
-                            if (tlyricText.isNotEmpty()) {
-                                withContext(Dispatchers.Default) { LrcParser.parse(tlyricText) }
-                            } else {
-                                emptyList()
-                            }
                     }
                     Log.d(
                         "PlayerViewModel",

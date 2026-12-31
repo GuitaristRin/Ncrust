@@ -190,7 +190,7 @@ When editing UI, prefer Kanesumi components/presets. **Do not batch-refactor exi
 - **`PlayerCardOverlay`** — positions the card via `graphicsLayer { translationY = collapsedOffsetY + (0 - collapsedOffsetY) * progress.value }`. Thin wrapper, no animation logic.
 - **`PlayerCard`** — gesture handling (vertical drag, 25% snap threshold), cover-art animation, mini bar, lyrics/queue toggle, wide-screen two-column layout. Owns `lyricAnimProgress` (0 = large cover → 1 = small cover), `queueSlideProgress` (0 = lyrics → 1 = queue), and `wideSplit`. `StableCover` holds the previous cover across song changes (`COVER_HOLD_MS = 400L`). All animation values are read inside `graphicsLayer`.
 - **`FullPlayerControls`** — transport buttons, seekable progress bar, position/duration/quality leaf composables (each collects its own StateFlow), lyrics/queue/library toggles, `compact`/`landscape` variants.
-- **`LyricsView`** — wraps Kanesumi `MetroLyricsPanel`. Golden-section positioning, 5 s manual-scroll pause, tap-to-seek, bilingual `tlyric` merge.
+- **`LyricsView`** — position extrapolation, bilingual `tlyric` merge, song-change crossfade (the outgoing page keeps its own lines). Rendering is the in-app `LyricsPanel` + `LyricsMotion`, no longer Kanesumi `MetroLyricsPanel`: on a line change the list jumps once and each line slides from its old position in `graphicsLayer` with a small stagger, so animation frames never relayout. Anchor at 36% of the viewport, 5 s manual-scroll pause, tap-to-seek.
 - **`QueueView`** — three-zone queue (past / current / upcoming), drag-reorder limited to the upcoming zone, INFINITY placeholder, auto-centre on open.
 - **`SlimProgressBar`** — Canvas-drawn 40dp-touch progress bar with a lazily-started buffering pulse.
 

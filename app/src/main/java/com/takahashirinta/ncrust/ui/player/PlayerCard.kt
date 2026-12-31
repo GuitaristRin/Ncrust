@@ -529,13 +529,7 @@ fun PlayerCard(
                                     translationX = PlayerPanelSlide.outgoingOffset(q, size.width)
                                 }
                         ) {
-                            // 切歌时旧歌词渐隐、新歌词渐显（Sokuou UWP 缓动）。
-                            // key = song?.id：同一首歌的歌词更新不触发 Crossfade, 只换内容。
-                            Crossfade(
-                                targetState = song?.id,
-                                animationSpec = SokuouTweens.CoverFade,
-                                label = "LyricsCrossfade"
-                            ) { _ ->
+                            // 切歌的淡出淡入在 LyricsView 内部：那里才留得住旧歌词。
                                 ThresholdScope(lyricsInteractive) { interactive ->
                                 LyricsView(
                                     lyrics = lyrics,
@@ -551,7 +545,6 @@ fun PlayerCard(
                                     isLoading = lyricsLoading,
                                 )
                                 }
-                            }
                         }
 
                         // 与歌词边缘始终相接：不能在 q > 0 时隐藏歌词却只让队列从屏外入场，
