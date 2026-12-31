@@ -181,7 +181,7 @@ The app's shared UI components and animation vocabulary have **migrated out of t
 - `kanesumi-controls` — `MetroSurface`, `MetroButton`, `MetroTabRow`, `MetroSwitch`, `MetroIconButton`, `MetroDropdownMenu`, `MetroBottomSheet`, `MetroLyricsPanel`, `MetroDialog`, …
 - `kanesumi-structure` — `MetroShell`, `MetroAppBar`, `MetroDetailScaffold`, `MetroTopScrim`, `MetroBottomNav`, `MetroSidebar`.
 
-**There is no `androidx.compose.material3` dependency in the app** and no `material3` import anywhere. The only Material artifact left is `androidx.compose.material:material-icons-extended` (icons only). The former in-repo `ui/anim/sokuou/` directory no longer exists.
+**There is no `androidx.compose.material3` dependency in the app** and no `material3` import anywhere. App icons come from `NcrustIcons` (self-drawn, 24 grid, 1.5 stroke, following Segoe MDL2 / Groove: outline by default, solid only for state or on accent blocks); do not mix in Material filled icons. `material-icons-extended` is an `androidTest`-only dependency. The former in-repo `ui/anim/sokuou/` directory no longer exists.
 
 When editing UI, prefer Kanesumi components/presets. **Do not batch-refactor existing hand-tuned player-card animations** — they are load-bearing.
 

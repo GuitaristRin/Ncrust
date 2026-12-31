@@ -1,5 +1,6 @@
 package com.takahashirinta.ncrust.ui.screen
 
+import com.takahashirinta.ncrust.ui.components.NcrustIcons
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -20,8 +21,6 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -201,7 +200,7 @@ fun UpdateScreen(
         }
 
         TopScrimIconButton(
-            icon = Icons.AutoMirrored.Filled.ArrowBack,
+            icon = NcrustIcons.Back,
             contentDescription = strings.back,
             onClick = onBack
         )

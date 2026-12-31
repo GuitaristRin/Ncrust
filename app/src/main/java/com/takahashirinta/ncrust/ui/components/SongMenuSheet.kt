@@ -3,9 +3,6 @@ package com.takahashirinta.ncrust.ui.components
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.QueueMusic
-import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -53,7 +50,7 @@ fun SongMenuSheet(
 ) {
     ActionMenuSheet(
         coverUrl = song.album?.picUrl,
-        placeholder = Icons.Default.MusicNote,
+        placeholder = NcrustIcons.MusicNote,
         title = song.name,
         subtitle = song.artists?.joinToString("/") { it.name } ?: "",
         caption = song.album?.name,
@@ -72,7 +69,7 @@ fun PlaylistMenuSheet(
     val s = LocalStrings.current
     ActionMenuSheet(
         coverUrl = target.coverUrl,
-        placeholder = Icons.AutoMirrored.Filled.QueueMusic,
+        placeholder = NcrustIcons.Queue,
         title = target.name,
         subtitle = target.creator.orEmpty(),
         caption = target.trackCount.takeIf { it >= 0 }?.let { s.trackCount(it) },

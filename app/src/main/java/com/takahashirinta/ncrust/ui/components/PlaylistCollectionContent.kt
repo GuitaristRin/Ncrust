@@ -8,13 +8,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.grid.*
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.QueueMusic
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.DeleteOutline
-import androidx.compose.material.icons.filled.Deselect
-import androidx.compose.material.icons.filled.SelectAll
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -151,14 +144,14 @@ private fun PlaylistSelectionBar(
         verticalAlignment = Alignment.CenterVertically
     ) {
         MetroIconButton(onClick = onCancel) {
-            MetroIcon(Icons.Default.Close, contentDescription = s.cancel, tint = colors.onBackground)
+            MetroIcon(NcrustIcons.Close, contentDescription = s.cancel, tint = colors.onBackground)
         }
         MetroText(s.playlists.playlistSelectionCount(count), modifier = Modifier.weight(1f).padding(start = 4.dp),
             color = colors.onBackground, maxLines = 1, overflow = TextOverflow.Ellipsis,
             style = LocalMetroTypography.current.title.copy(fontSize = 18.sp))
-        BarIconAction(if (allSelected) Icons.Default.Deselect else Icons.Default.SelectAll, s.playlists.selectAll,
+        BarIconAction(if (allSelected) NcrustIcons.Deselect else NcrustIcons.SelectAll, s.playlists.selectAll,
             enabled = true, onClick = onSelectAll)
-        BarIconAction(Icons.Default.DeleteOutline, s.playlists.delete, enabled = count > 0, onClick = onDelete)
+        BarIconAction(NcrustIcons.Delete, s.playlists.delete, enabled = count > 0, onClick = onDelete)
     }
 }
 
@@ -177,7 +170,7 @@ private fun PlaylistGroupHeading(title: String, count: Int, onCreate: (() -> Uni
                 Modifier.clickable(role = Role.Button, onClick = onCreate).padding(horizontal = 12.dp, vertical = 12.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                MetroIcon(Icons.Default.Add, contentDescription = null, tint = colors.primary, size = 18.dp)
+                MetroIcon(NcrustIcons.Add, contentDescription = null, tint = colors.primary, size = 18.dp)
                 Spacer(Modifier.width(6.dp))
                 MetroText(label, color = colors.primary)
             }
@@ -230,7 +223,7 @@ internal fun PlaylistArtwork(url: String?, modifier: Modifier = Modifier, large:
     val colors = LocalMetroColors.current
     Box(modifier.background(colors.surfaceVariant), contentAlignment = Alignment.Center) {
         if (url.isNullOrBlank()) {
-            MetroIcon(Icons.AutoMirrored.Filled.QueueMusic, contentDescription = null, size = 32.dp,
+            MetroIcon(NcrustIcons.Queue, contentDescription = null, size = 32.dp,
                 tint = colors.onSurfaceVariant)
         } else AsyncImage(if (large) CoverUrls.large(url) else CoverUrls.small(url), contentDescription = LocalStrings.current.playlistCoverDesc,
             placeholder = ColorPainter(colors.surfaceVariant), error = ColorPainter(colors.surfaceVariant),

@@ -1,12 +1,10 @@
 package com.takahashirinta.ncrust.ui.player
 
+import com.takahashirinta.ncrust.ui.components.NcrustIcons
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.PlaylistPlay
-import androidx.compose.material.icons.filled.*
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -108,7 +106,7 @@ fun FullPlayerControls(
                     contentAlignment = Alignment.Center
                 ) {
                     MetroIcon(
-                        imageVector = Icons.Default.SkipPrevious,
+                        imageVector = NcrustIcons.Previous,
                         contentDescription = strings.prevButton,
                         tint = if (previousEnabled) LocalMetroColors.current.onBackground else LocalMetroColors.current.onSurfaceVariant.copy(alpha = 0.5f),
                         size = 28.dp
@@ -124,7 +122,7 @@ fun FullPlayerControls(
                     contentAlignment = Alignment.Center
                 ) {
                     MetroIcon(
-                        imageVector = if (isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow,
+                        imageVector = if (isPlaying) NcrustIcons.Pause else NcrustIcons.Play,
                         contentDescription = if (isPlaying) strings.pauseButton else strings.playButton,
                         tint = LocalMetroColors.current.onBackground,
                         size = 36.dp
@@ -140,7 +138,7 @@ fun FullPlayerControls(
                     contentAlignment = Alignment.Center
                 ) {
                     MetroIcon(
-                        imageVector = Icons.Default.SkipNext,
+                        imageVector = NcrustIcons.Next,
                         contentDescription = strings.nextButton,
                         tint = LocalMetroColors.current.onBackground,
                         size = 28.dp
@@ -217,6 +215,12 @@ fun FullPlayerControls(
         }
         return
     }
+
+    // 细线字形只给 40dp 以上的常规档；compact 的 30/38dp 再用细线会发虚。
+    val playGlyph = if (compact) NcrustIcons.Play else NcrustIcons.PlayLight
+    val pauseGlyph = if (compact) NcrustIcons.Pause else NcrustIcons.PauseLight
+    val previousGlyph = if (compact) NcrustIcons.Previous else NcrustIcons.PreviousLight
+    val nextGlyph = if (compact) NcrustIcons.Next else NcrustIcons.NextLight
 
     Column(modifier = Modifier.fillMaxWidth().padding(bottom = bottomPad)) {
         if (tiny) {
@@ -305,7 +309,7 @@ fun FullPlayerControls(
                 contentAlignment = Alignment.Center
             ) {
                 MetroIcon(
-                    imageVector = Icons.Default.SkipPrevious,
+                    imageVector = previousGlyph,
                     contentDescription = strings.prevButton,
                     tint = if (previousEnabled) LocalMetroColors.current.onBackground else LocalMetroColors.current.onSurfaceVariant.copy(alpha = 0.5f),
                     size = sideIcon
@@ -322,7 +326,7 @@ fun FullPlayerControls(
                 contentAlignment = Alignment.Center
             ) {
                 MetroIcon(
-                    imageVector = if (isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow,
+                    imageVector = if (isPlaying) pauseGlyph else playGlyph,
                     contentDescription = if (isPlaying) strings.pauseButton else strings.playButton,
                     tint = LocalMetroColors.current.onBackground,
                     size = playIcon
@@ -339,7 +343,7 @@ fun FullPlayerControls(
                 contentAlignment = Alignment.Center
             ) {
                 MetroIcon(
-                    imageVector = Icons.Default.SkipNext,
+                    imageVector = nextGlyph,
                     contentDescription = strings.nextButton,
                     tint = LocalMetroColors.current.onBackground,
                     size = sideIcon
@@ -384,7 +388,7 @@ fun PlayerPanelToggles(
             contentAlignment = Alignment.Center
         ) {
             MetroIcon(
-                imageVector = Icons.Default.Lyrics,
+                imageVector = NcrustIcons.Lyrics,
                 contentDescription = strings.lyricsButton,
                 // 无歌词/未加载时置灰, 语义是该歌不可展开歌词
                 tint = if (lyricsUnavailable) LocalMetroColors.current.onSurfaceVariant.copy(alpha = 0.5f)
@@ -402,7 +406,7 @@ fun PlayerPanelToggles(
             contentAlignment = Alignment.Center
         ) {
             MetroIcon(
-                imageVector = Icons.AutoMirrored.Filled.PlaylistPlay,
+                imageVector = NcrustIcons.Queue,
                 contentDescription = strings.queueButton,
                 tint = if (showQueue) LocalMetroColors.current.primary else LocalMetroColors.current.onBackground,
                 size = toggleIcon
@@ -419,7 +423,7 @@ fun PlayerPanelToggles(
         ) {
             // 已在库 → 对号(按动移出); 不在库 → 加号(按动收藏)
             MetroIcon(
-                imageVector = if (isInLibrary) Icons.Default.Check else Icons.Default.Add,
+                imageVector = if (isInLibrary) NcrustIcons.Check else NcrustIcons.Add,
                 contentDescription = strings.addToLibraryButton,
                 tint = if (isInLibrary) LocalMetroColors.current.primary else LocalMetroColors.current.onBackground,
                 size = toggleIcon

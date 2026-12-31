@@ -3,12 +3,6 @@ package com.takahashirinta.ncrust.ui.components
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.Deselect
-import androidx.compose.material.icons.automirrored.filled.PlaylistAdd
-import androidx.compose.material.icons.filled.PlaylistRemove
-import androidx.compose.material.icons.filled.SelectAll
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -70,7 +64,7 @@ fun PlaylistEditBar(
             verticalAlignment = Alignment.CenterVertically
         ) {
             MetroIconButton(onClick = onExit) {
-                MetroIcon(Icons.Default.Close, contentDescription = p.done, tint = colors.onBackground)
+                MetroIcon(NcrustIcons.Close, contentDescription = p.done, tint = colors.onBackground)
             }
             MetroText(
                 when {
@@ -86,10 +80,10 @@ fun PlaylistEditBar(
                 BarTextAction(p.saveOrder, enabled = !busy, onClick = onSaveOrder, primary = true)
             } else {
                 val all = totalCount > 0 && selectionCount == totalCount
-                BarIconAction(if (all) Icons.Default.Deselect else Icons.Default.SelectAll, p.selectAll,
+                BarIconAction(if (all) NcrustIcons.Deselect else NcrustIcons.SelectAll, p.selectAll,
                     enabled = !busy && totalCount > 0, onClick = onToggleAll)
-                BarIconAction(Icons.AutoMirrored.Filled.PlaylistAdd, p.add, enabled = !busy && selectionCount > 0, onClick = onAddTo)
-                if (owned) BarIconAction(Icons.Default.PlaylistRemove, p.remove,
+                BarIconAction(NcrustIcons.AddToList, p.add, enabled = !busy && selectionCount > 0, onClick = onAddTo)
+                if (owned) BarIconAction(NcrustIcons.RemoveFromList, p.remove,
                     enabled = !busy && selectionCount > 0, onClick = onRemove)
             }
         }

@@ -1,13 +1,10 @@
 package com.takahashirinta.ncrust.ui.screen
 
+import com.takahashirinta.ncrust.ui.components.NcrustIcons
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.LibraryAdd
-import androidx.compose.material.icons.filled.PlaylistAdd
-import androidx.compose.material.icons.filled.PlaylistPlay
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -183,14 +180,14 @@ fun ArtistDetailScreen(
                                 onClick = { onSongClick(songItem) },
                                 onShowMenu = {
                                     onShowSongMenu(songItem, listOf(
-                                        SongMenuAction(Icons.Default.LibraryAdd, strings.actionAddToLibrary) {
+                                        SongMenuAction(NcrustIcons.Save, strings.actionAddToLibrary) {
                                             LibraryManager.saveSong(context, songItem)
                                             Toast.makeText(context, strings.addedToLibrary, Toast.LENGTH_SHORT).show()
                                         },
-                                        SongMenuAction(Icons.Default.PlaylistPlay, strings.actionInsertNext) {
+                                        SongMenuAction(NcrustIcons.PlayNext, strings.actionInsertNext) {
                                             onSongInsertNext(songItem)
                                         },
-                                        SongMenuAction(Icons.Default.PlaylistAdd, strings.actionAppendToQueue) {
+                                        SongMenuAction(NcrustIcons.AddToList, strings.actionAppendToQueue) {
                                             onSongAppendToQueue(songItem)
                                         }
                                     ))

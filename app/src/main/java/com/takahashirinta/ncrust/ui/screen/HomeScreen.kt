@@ -1,5 +1,6 @@
 package com.takahashirinta.ncrust.ui.screen
 
+import com.takahashirinta.ncrust.ui.components.NcrustIcons
 import android.graphics.drawable.BitmapDrawable
 import android.content.Context
 import androidx.compose.animation.Crossfade
@@ -13,8 +14,6 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -181,12 +180,12 @@ fun HomeScreen(
     val featured = remember(playlists, mosaicFree) { playlists.take(mosaicFree) }
 
     fun songMenu(song: SongItem): List<SongMenuAction> = listOf(
-        SongMenuAction(Icons.Default.LibraryAdd, strings.actionAddToLibrary) {
+        SongMenuAction(NcrustIcons.Save, strings.actionAddToLibrary) {
             LibraryManager.saveSong(context, song)
             Toast.makeText(context, strings.addedToLibrary, Toast.LENGTH_SHORT).show()
         },
-        SongMenuAction(Icons.Default.PlaylistPlay, strings.actionInsertNext) { onSongInsertNext(song) },
-        SongMenuAction(Icons.Default.PlaylistAdd, strings.actionAppendToQueue) { onSongAppendToQueue(song) }
+        SongMenuAction(NcrustIcons.PlayNext, strings.actionInsertNext) { onSongInsertNext(song) },
+        SongMenuAction(NcrustIcons.AddToList, strings.actionAppendToQueue) { onSongAppendToQueue(song) }
     )
 
     Crossfade(
@@ -216,7 +215,7 @@ fun HomeScreen(
                             // 手动刷新（#26）：三个分区一起重新拉取，按 key 平滑替换。
                             MetroIconButton(onClick = { loadDailySongs(); loadPlaylists(); loadNewSongs() }) {
                                 MetroIcon(
-                                    Icons.Default.Refresh,
+                                    NcrustIcons.Refresh,
                                     contentDescription = strings.refreshLabel,
                                     tint = LocalMetroColors.current.onSurfaceVariant,
                                     size = 22.dp

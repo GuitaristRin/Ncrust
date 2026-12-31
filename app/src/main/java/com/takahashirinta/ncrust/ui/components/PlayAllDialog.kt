@@ -2,10 +2,6 @@ package com.takahashirinta.ncrust.ui.components
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.PlaylistAdd
-import androidx.compose.material.icons.automirrored.filled.PlaylistPlay
-import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -58,7 +54,7 @@ fun PlayAllDialog(
             verticalAlignment = Alignment.CenterVertically
         ) {
             MetroIcon(
-                imageVector = Icons.Default.PlayArrow,
+                imageVector = NcrustIcons.Play,
                 contentDescription = null,
                 tint = LocalMetroColors.current.primary,
                 size = 26.dp
@@ -87,7 +83,7 @@ fun PlayAllDialog(
             verticalAlignment = Alignment.CenterVertically
         ) {
             MetroIcon(
-                imageVector = Icons.AutoMirrored.Filled.PlaylistPlay,
+                imageVector = NcrustIcons.PlayNext,
                 contentDescription = null,
                 tint = LocalMetroColors.current.onBackground,
                 size = 26.dp
@@ -117,7 +113,7 @@ fun PlayAllDialog(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 MetroIcon(
-                    imageVector = Icons.AutoMirrored.Filled.PlaylistAdd,
+                    imageVector = NcrustIcons.AddToList,
                     contentDescription = null,
                     tint = LocalMetroColors.current.onBackground,
                     size = 26.dp

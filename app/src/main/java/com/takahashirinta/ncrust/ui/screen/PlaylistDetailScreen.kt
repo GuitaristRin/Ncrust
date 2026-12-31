@@ -1,5 +1,6 @@
 package com.takahashirinta.ncrust.ui.screen
 
+import com.takahashirinta.ncrust.ui.components.NcrustIcons
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.Animatable
@@ -9,12 +10,6 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyItemScope
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.PlaylistAdd
-import androidx.compose.material.icons.automirrored.filled.PlaylistPlay
-import androidx.compose.material.icons.filled.DragHandle
-import androidx.compose.material.icons.filled.LibraryAdd
-import androidx.compose.material.icons.filled.PlaylistRemove
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -304,14 +299,14 @@ fun PlaylistDetailScreen(
                     // 编辑态不弹歌曲菜单：菜单里的写操作会打断当前选择。
                     onShowMenu = if (editing) null else ({
                         onShowSongMenu(song, listOf(
-                            SongMenuAction(Icons.Default.LibraryAdd, strings.actionAddToLibrary) {
+                            SongMenuAction(NcrustIcons.Save, strings.actionAddToLibrary) {
                                 LibraryManager.saveSong(context, song)
                                 Toast.makeText(context, strings.addedToLibrary, Toast.LENGTH_SHORT).show()
                             },
-                            SongMenuAction(Icons.AutoMirrored.Filled.PlaylistPlay, strings.actionInsertNext) { onSongInsertNext(song) },
-                            SongMenuAction(Icons.AutoMirrored.Filled.PlaylistAdd, strings.actionAppendToQueue) { onSongAppendToQueue(song) }
+                            SongMenuAction(NcrustIcons.PlayNext, strings.actionInsertNext) { onSongInsertNext(song) },
+                            SongMenuAction(NcrustIcons.AddToList, strings.actionAppendToQueue) { onSongAppendToQueue(song) }
                         ) + if (management && owned) listOf(
-                            SongMenuAction(Icons.Default.PlaylistRemove, p.remove) { removing = listOf(song.id) }
+                            SongMenuAction(NcrustIcons.RemoveFromList, p.remove) { removing = listOf(song.id) }
                         ) else emptyList())
                     }),
                     moveActions = listOf(
@@ -414,6 +409,6 @@ private fun BoxScope.ReorderHandle(
             .semantics { contentDescription = label; customActions = actions },
         contentAlignment = Alignment.Center
     ) {
-        MetroIcon(Icons.Default.DragHandle, contentDescription = null, tint = colors.onSurfaceVariant)
+        MetroIcon(NcrustIcons.DragHandle, contentDescription = null, tint = colors.onSurfaceVariant)
     }
 }

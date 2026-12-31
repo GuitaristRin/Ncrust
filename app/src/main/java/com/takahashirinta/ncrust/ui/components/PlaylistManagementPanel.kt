@@ -11,9 +11,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Close
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -164,7 +161,7 @@ private fun PlaylistPickerBody(
                     PickerRow(title = p.create, subtitle = null, enabled = !state.busy, onClick = onCreate) {
                         // 强调色铺底、前景按亮度取黑/白：强调色直接当文字色在浅色底上对比度不足（云杉绿约 2.4:1）。
                         Box(Modifier.size(56.dp).background(colors.primary), contentAlignment = Alignment.Center) {
-                            MetroIcon(Icons.Default.Add, contentDescription = null, tint = playlistTextColor(colors.primary))
+                            MetroIcon(NcrustIcons.Add, contentDescription = null, tint = playlistTextColor(colors.primary))
                         }
                     }
                 }
@@ -224,7 +221,7 @@ private fun PlaylistPageBody(
         Row(Modifier.widthIn(max = 640.dp).fillMaxWidth().height(64.dp).padding(start = 4.dp, end = 20.dp),
             verticalAlignment = Alignment.CenterVertically) {
             MetroIconButton(onClick = onClose) {
-                MetroIcon(Icons.Default.Close, contentDescription = strings.cancel, tint = colors.onBackground)
+                MetroIcon(NcrustIcons.Close, contentDescription = strings.cancel, tint = colors.onBackground)
             }
             MetroText(when (mode) {
                 PlaylistPanelMode.ADD -> p.add

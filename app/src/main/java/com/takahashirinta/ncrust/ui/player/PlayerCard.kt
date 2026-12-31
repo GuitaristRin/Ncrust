@@ -1,5 +1,6 @@
 package com.takahashirinta.ncrust.ui.player
 
+import com.takahashirinta.ncrust.ui.components.NcrustIcons
 import android.graphics.Bitmap
 import android.graphics.drawable.BitmapDrawable
 import androidx.compose.animation.Crossfade
@@ -13,8 +14,6 @@ import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
@@ -586,11 +585,11 @@ fun PlayerCard(
                                 MetroIconButton(onClick = onTogglePlayMode) {
                                     MetroIcon(
                                         imageVector = when (playMode) {
-                                            QueueModes.SINGLE -> Icons.Default.RepeatOne
-                                            QueueModes.SHUFFLE -> Icons.Default.Shuffle
-                                            QueueModes.LINE -> Icons.Default.PlaylistPlay
-                                            QueueModes.INFINITY -> Icons.Default.AllInclusive
-                                            else -> Icons.Default.Repeat
+                                            QueueModes.SINGLE -> NcrustIcons.RepeatOne
+                                            QueueModes.SHUFFLE -> NcrustIcons.Shuffle
+                                            QueueModes.LINE -> NcrustIcons.PlayToEnd
+                                            QueueModes.INFINITY -> NcrustIcons.Infinity
+                                            else -> NcrustIcons.RepeatAll
                                         },
                                         contentDescription = strings.playModeButton,
                                         tint = if (playMode != QueueModes.CYCLE) LocalMetroColors.current.primary else LocalMetroColors.current.onBackground,
@@ -599,7 +598,7 @@ fun PlayerCard(
                                 }
                                 MetroIconButton(onClick = onSavePlaylist) {
                                     MetroIcon(
-                                        imageVector = Icons.Default.Add,
+                                        imageVector = NcrustIcons.Add,
                                         contentDescription = strings.saveAsPlaylist,
                                         tint = LocalMetroColors.current.onBackground,
                                         size = 24.dp
@@ -608,7 +607,7 @@ fun PlayerCard(
                                 // 清空队列: 停播并回到暂无播放态
                                 MetroIconButton(onClick = onClearQueue) {
                                     MetroIcon(
-                                        imageVector = Icons.Default.DeleteSweep,
+                                        imageVector = NcrustIcons.Delete,
                                         contentDescription = strings.clearQueue,
                                         tint = LocalMetroColors.current.onBackground,
                                         size = 24.dp
@@ -882,7 +881,7 @@ fun PlayerCard(
                             onPlayPause()
                         }) {
                             MetroIcon(
-                                imageVector = if (isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow,
+                                imageVector = if (isPlaying) NcrustIcons.Pause else NcrustIcons.Play,
                                 contentDescription = null,
                                 tint = LocalMetroColors.current.onBackground
                             )
@@ -891,7 +890,7 @@ fun PlayerCard(
                             haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                             onPlayNext()
                         }) {
-                            MetroIcon(Icons.Default.SkipNext, null, tint = LocalMetroColors.current.onBackground)
+                            MetroIcon(NcrustIcons.Next, null, tint = LocalMetroColors.current.onBackground)
                         }
                     } else {
                         Spacer(modifier = Modifier.width(96.dp))
@@ -913,7 +912,7 @@ fun PlayerCard(
                             onPlayNothing()
                         }) {
                             MetroIcon(
-                                imageVector = Icons.Default.PlayArrow,
+                                imageVector = NcrustIcons.Play,
                                 contentDescription = LocalStrings.current.playButton,
                                 tint = LocalMetroColors.current.onBackground
                             )
@@ -1005,7 +1004,7 @@ fun PlayerCard(
                                     Modifier.size(44.dp).clickable { onDismiss() },
                                     contentAlignment = Alignment.Center
                                 ) {
-                                    MetroIcon(Icons.Default.KeyboardArrowDown, strings.collapsePlayer,
+                                    MetroIcon(NcrustIcons.ChevronDown, strings.collapsePlayer,
                                         tint = LocalMetroColors.current.onBackground)
                                 }
                             }
@@ -1015,7 +1014,7 @@ fun PlayerCard(
                     ThresholdScope(dismissEnabled) { enabled ->
                         if (enabled) {
                             MetroIconButton(onClick = onDismiss) {
-                                MetroIcon(Icons.Default.KeyboardArrowDown, strings.collapsePlayer, tint = LocalMetroColors.current.onBackground)
+                                MetroIcon(NcrustIcons.ChevronDown, strings.collapsePlayer, tint = LocalMetroColors.current.onBackground)
                             }
                         }
                     }

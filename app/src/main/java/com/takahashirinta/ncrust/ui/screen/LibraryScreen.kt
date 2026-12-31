@@ -1,5 +1,6 @@
 package com.takahashirinta.ncrust.ui.screen
 
+import com.takahashirinta.ncrust.ui.components.NcrustIcons
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.clickable
@@ -10,8 +11,6 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.snapshotFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -325,17 +324,17 @@ fun LibraryScreen(
                                         onClick = { onSongClick(song) },
                                         onShowMenu = {
                                             val actions = mutableListOf(
-                                                SongMenuAction(Icons.Default.LibraryAdd, strings.actionAddToLibrary) {
+                                                SongMenuAction(NcrustIcons.Save, strings.actionAddToLibrary) {
                                                     LibraryManager.saveSong(context, song)
                                                     Toast.makeText(context, strings.addedToLibrary, Toast.LENGTH_SHORT).show()
                                                 },
-                                                SongMenuAction(Icons.Default.PlaylistPlay, strings.actionInsertNext) {
+                                                SongMenuAction(NcrustIcons.PlayNext, strings.actionInsertNext) {
                                                     onSongInsertNext(song)
                                                 },
-                                                SongMenuAction(Icons.Default.PlaylistAdd, strings.actionAppendToQueue) {
+                                                SongMenuAction(NcrustIcons.AddToList, strings.actionAppendToQueue) {
                                                     onSongAppendToQueue(song)
                                                 },
-                                                SongMenuAction(Icons.Default.Delete, strings.actionRemoveFromLibrary) {
+                                                SongMenuAction(NcrustIcons.Delete, strings.actionRemoveFromLibrary) {
                                                     LibraryManager.removeSong(context, song.id)
                                                     reloadLocal()
                                                 }
@@ -343,7 +342,7 @@ fun LibraryScreen(
                                             // 该歌云端未确认：给出显式"重试同步"入口，标明它是仅本地状态。
                                             if (LibraryManager.isSongPendingSync(context, song.id)) {
                                                 actions.add(
-                                                    SongMenuAction(Icons.Default.Sync, strings.retrySync) {
+                                                    SongMenuAction(NcrustIcons.Refresh, strings.retrySync) {
                                                         coroutineScope.launch {
                                                             LibraryManager.retryPendingSync(context)
                                                             reloadLocal()
@@ -413,14 +412,14 @@ fun LibraryScreen(
                             onShowPlaylistMenu(
                                 PlaylistMenuTarget(item.id, item.name, item.coverImgUrl, item.trackCount),
                                 if (manageable) listOf(
-                                    SongMenuAction(Icons.Default.Edit, strings.playlists.editInfo) {
+                                    SongMenuAction(NcrustIcons.Edit, strings.playlists.editInfo) {
                                         PlaylistManager.open(PlaylistPanelRequest(PlaylistPanelMode.EDIT, playlistId = item.id))
                                     },
-                                    SongMenuAction(Icons.Default.Checklist, strings.playlists.selectMultiple) {
+                                    SongMenuAction(NcrustIcons.Checklist, strings.playlists.selectMultiple) {
                                         selectedPlaylistIds = setOf(item.id)
                                         selectingPlaylists = true
                                     },
-                                    SongMenuAction(Icons.Default.DeleteOutline, strings.playlists.delete) {
+                                    SongMenuAction(NcrustIcons.Delete, strings.playlists.delete) {
                                         confirmingDelete = item
                                     }
                                 ) else emptyList()

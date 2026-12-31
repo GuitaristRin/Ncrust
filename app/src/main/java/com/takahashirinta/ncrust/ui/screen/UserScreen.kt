@@ -1,14 +1,11 @@
 package com.takahashirinta.ncrust.ui.screen
 
+import com.takahashirinta.ncrust.ui.components.NcrustIcons
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ArrowDropDown
-import androidx.compose.material.icons.filled.ChevronRight
-import androidx.compose.material.icons.filled.Person
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -474,7 +471,7 @@ fun UserScreen(
                     modifier = Modifier.weight(1f)
                 )
                 MetroIcon(
-                    Icons.Default.ChevronRight,
+                    NcrustIcons.ChevronRight,
                     contentDescription = null,
                     tint = LocalMetroColors.current.onSurfaceVariant,
                     size = 20.dp,
@@ -535,7 +532,7 @@ fun UserScreen(
                         modifier = Modifier.weight(1f)
                     )
                     MetroIcon(
-                        Icons.Default.ChevronRight,
+                        NcrustIcons.ChevronRight,
                         contentDescription = null,
                         tint = LocalMetroColors.current.onSurfaceVariant,
                         size = 20.dp,
@@ -600,7 +597,7 @@ fun UserScreen(
                     modifier = Modifier.weight(1f)
                 )
                 MetroIcon(
-                    Icons.Default.ChevronRight,
+                    NcrustIcons.ChevronRight,
                     contentDescription = null,
                     tint = LocalMetroColors.current.onSurfaceVariant,
                     size = 20.dp,
@@ -644,7 +641,7 @@ private fun ProfileBlock(
                 )
             } else {
                 MetroIcon(
-                    Icons.Default.Person,
+                    NcrustIcons.Person,
                     strings.userIconDesc,
                     tint = LocalMetroColors.current.onSurfaceVariant,
                     size = 52.dp,
@@ -868,7 +865,7 @@ private fun MetroDropdownRow(
                 modifier = Modifier.widthIn(max = 160.dp)
             )
             MetroIcon(
-                Icons.Default.ArrowDropDown,
+                NcrustIcons.ChevronDown,
                 contentDescription = null,
                 tint = LocalMetroColors.current.onSurfaceVariant,
                 size = 20.dp,
@@ -1050,7 +1047,7 @@ fun MetroLanguageDropdown(
             )
             Spacer(Modifier.width(8.dp))
             MetroIcon(
-                Icons.Default.ArrowDropDown,
+                NcrustIcons.ChevronDown,
                 contentDescription = null,
                 tint = LocalMetroColors.current.onSurfaceVariant,
                 size = 20.dp,

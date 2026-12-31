@@ -1,4 +1,5 @@
 package com.takahashirinta.ncrust
+import com.takahashirinta.ncrust.ui.components.NcrustIcons
 import com.takahashirinta.ncrust.ui.theme.LocalNcrustColors
 
 import android.Manifest
@@ -22,19 +23,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Home
-import androidx.compose.material.icons.filled.LibraryMusic
-import androidx.compose.material.icons.filled.Person
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.Search
-import androidx.compose.material.icons.filled.Share
-import androidx.compose.material.icons.automirrored.filled.PlaylistAdd
-import androidx.compose.material.icons.automirrored.filled.PlaylistPlay
-import androidx.compose.material.icons.automirrored.filled.QueueMusic
-import androidx.compose.material.icons.filled.LibraryAdd
-import androidx.compose.material.icons.filled.LibraryAddCheck
-import androidx.compose.material.icons.filled.PlayArrow
 import com.takahashirinta.ncrust.ui.BottomOverlayInsetDp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.runtime.*
@@ -1364,7 +1352,7 @@ fun MainScreen(
             // 顶部渐隐 scrim + 裸叉号：与二级页面返回箭头共用 TopScrimIconButton，
             // scrim 覆盖白色登录页顶部区域相当于"浏览器 chrome"，图标不再是孤立的黑方块。
             TopScrimIconButton(
-                icon = Icons.Default.Close,
+                icon = NcrustIcons.Close,
                 contentDescription = LocalStrings.current.close,
                 onClick = { showWebLogin = false },
                 alignment = Alignment.TopEnd
@@ -1376,10 +1364,10 @@ fun MainScreen(
     val navStrings = LocalStrings.current
     // 导航项在底部导航(窄屏)与左侧 sidebar(宽屏)之间共用。
     val navTabs = listOf(
-        Icons.Default.Home to navStrings.tabHome,
-        Icons.Default.LibraryMusic to navStrings.tabLibrary,
-        Icons.Default.Search to navStrings.tabSearch,
-        Icons.Default.Person to navStrings.tabUser,
+        NcrustIcons.Home to navStrings.tabHome,
+        NcrustIcons.Library to navStrings.tabLibrary,
+        NcrustIcons.Search to navStrings.tabSearch,
+        NcrustIcons.Person to navStrings.tabUser,
     )
     // 选项卡横向翻页（issue #35）。selectedTab 仍是唯一真源：底部导航 / 侧栏高亮、
     // onNavigateToUser 都读写它；Pager 只承担手势与滑动动画。点击导航 animateScrollToPage，
@@ -1710,17 +1698,17 @@ fun MainScreen(
                     // 统一在这里追加"分享/转到歌手/转到专辑": 所有长按菜单(首页/歌单/
                     // 专辑/歌手/收藏/搜索)与全屏播放器点歌名自动获得入口, 各 Screen 无需感知。
                     actions = menuSongActions + (if (playlistManagement) listOf(
-                        SongMenuAction(Icons.AutoMirrored.Filled.PlaylistAdd, menuStrings.playlists.add) {
+                        SongMenuAction(NcrustIcons.AddToList, menuStrings.playlists.add) {
                             PlaylistManager.open(PlaylistPanelRequest(PlaylistPanelMode.ADD, listOf(song.id)))
                         }
                     ) else emptyList()) + listOf(
-                        SongMenuAction(Icons.Default.Share, menuStrings.actionShare) {
+                        SongMenuAction(NcrustIcons.Share, menuStrings.actionShare) {
                             shareSong(song, menuStrings.shareChooserTitle)
                         },
-                        SongMenuAction(Icons.Default.Person, menuStrings.actionGoToArtist) {
+                        SongMenuAction(NcrustIcons.Person, menuStrings.actionGoToArtist) {
                             resolveAndNavigate(song, toArtist = true)
                         },
-                        SongMenuAction(Icons.Default.LibraryMusic, menuStrings.actionGoToAlbum) {
+                        SongMenuAction(NcrustIcons.Album, menuStrings.actionGoToAlbum) {
                             resolveAndNavigate(song, toArtist = false)
                         },
                     ),
@@ -1749,24 +1737,24 @@ fun MainScreen(
                 PlaylistMenuSheet(
                     target = target,
                     actions = listOf(
-                        SongMenuAction(Icons.Default.PlayArrow, menuStrings.playAllButton) {
+                        SongMenuAction(NcrustIcons.Play, menuStrings.playAllButton) {
                             loadPlaylistAndPlay(target.id)
                         },
-                        SongMenuAction(Icons.AutoMirrored.Filled.PlaylistPlay, menuStrings.actionInsertNext) {
+                        SongMenuAction(NcrustIcons.PlayNext, menuStrings.actionInsertNext) {
                             loadPlaylistAndPlay(target.id, BatchQueueAction.INSERT_NEXT)
                         },
-                        SongMenuAction(Icons.AutoMirrored.Filled.QueueMusic, menuStrings.actionAppendToQueue) {
+                        SongMenuAction(NcrustIcons.AddToList, menuStrings.actionAppendToQueue) {
                             loadPlaylistAndPlay(target.id, BatchQueueAction.APPEND)
                         },
                     ) + (if (playlistManagement && !owned) listOf(
                         when {
                             displayedLibrary.value == null -> SongMenuAction(
-                                Icons.Default.LibraryAdd, menuStrings.loading, onClick = {}, enabled = false,
+                                NcrustIcons.Save, menuStrings.loading, onClick = {}, enabled = false,
                             )
-                            subscribed -> SongMenuAction(Icons.Default.LibraryAddCheck, menuStrings.playlists.unsubscribe) {
+                            subscribed -> SongMenuAction(NcrustIcons.Saved, menuStrings.playlists.unsubscribe) {
                                 PlaylistManager.perform(PlaylistPanelRequest(PlaylistPanelMode.UNSUBSCRIBE, playlistId = target.id))
                             }
-                            else -> SongMenuAction(Icons.Default.LibraryAdd, menuStrings.playlists.subscribe) {
+                            else -> SongMenuAction(NcrustIcons.Save, menuStrings.playlists.subscribe) {
                                 PlaylistManager.perform(PlaylistPanelRequest(PlaylistPanelMode.SUBSCRIBE, playlistId = target.id))
                             }
                         }

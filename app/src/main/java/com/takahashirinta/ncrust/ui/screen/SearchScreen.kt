@@ -1,5 +1,6 @@
 package com.takahashirinta.ncrust.ui.screen
 
+import com.takahashirinta.ncrust.ui.components.NcrustIcons
 import androidx.compose.animation.Crossfade
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
@@ -9,14 +10,6 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.runtime.DisposableEffect
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.PlaylistAdd
-import androidx.compose.material.icons.automirrored.filled.PlaylistPlay
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Clear
-import androidx.compose.material.icons.filled.LibraryAdd
-import androidx.compose.material.icons.filled.PlaylistAdd
-import androidx.compose.material.icons.filled.PlaylistPlay
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -180,7 +173,7 @@ fun SearchScreen(
                 if (query.isNotEmpty()) {
                     MetroIconButton(onClick = { viewModel.clearQuery() }) {
                         MetroIcon(
-                            imageVector = Icons.Default.Clear,
+                            imageVector = NcrustIcons.Close,
                             contentDescription = strings.clearSearchButton,
                             tint = LocalMetroColors.current.onBackground.copy(alpha = 0.7f),
                         )
@@ -441,16 +434,16 @@ fun SearchScreen(
                                         },
                                         onShowMenu = {
                                             onShowSongMenu(item, listOf(
-                                                SongMenuAction(Icons.Default.LibraryAdd, strings.actionAddToLibrary) {
+                                                SongMenuAction(NcrustIcons.Save, strings.actionAddToLibrary) {
                                                     SearchHistoryManager.addSong(context, item)
                                                     LibraryManager.saveSong(context, item)
                                                     Toast.makeText(context, strings.addedToLibrary, Toast.LENGTH_SHORT).show()
                                                 },
-                                                SongMenuAction(Icons.Default.PlaylistPlay, strings.actionInsertNext) {
+                                                SongMenuAction(NcrustIcons.PlayNext, strings.actionInsertNext) {
                                                     SearchHistoryManager.addSong(context, item)
                                                     onInsertNext(item)
                                                 },
-                                                SongMenuAction(Icons.Default.PlaylistAdd, strings.actionAppendToQueue) {
+                                                SongMenuAction(NcrustIcons.AddToList, strings.actionAppendToQueue) {
                                                     SearchHistoryManager.addSong(context, item)
                                                     onAppendToQueue(item)
                                                 }
@@ -737,21 +730,21 @@ fun SongSearchItem(
         actions = {
             MetroIconButton(onClick = onAddToLibrary) {
                 MetroIcon(
-                    imageVector = Icons.Default.Add,
+                    imageVector = NcrustIcons.Add,
                     contentDescription = strings.actionAddToLibrary,
                     tint = LocalMetroColors.current.onBackground,
                 )
             }
             MetroIconButton(onClick = onInsertNext) {
                 MetroIcon(
-                    imageVector = Icons.AutoMirrored.Filled.PlaylistPlay,
+                    imageVector = NcrustIcons.PlayNext,
                     contentDescription = strings.actionInsertNext,
                     tint = LocalMetroColors.current.onBackground,
                 )
             }
             MetroIconButton(onClick = onAppendToQueue) {
                 MetroIcon(
-                    imageVector = Icons.AutoMirrored.Filled.PlaylistAdd,
+                    imageVector = NcrustIcons.AddToList,
                     contentDescription = strings.actionAddToPlaylist,
                     tint = LocalMetroColors.current.onBackground,
                 )

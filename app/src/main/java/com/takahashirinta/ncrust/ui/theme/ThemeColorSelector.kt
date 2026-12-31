@@ -1,11 +1,10 @@
 package com.takahashirinta.ncrust.ui.theme
 
+import com.takahashirinta.ncrust.ui.components.NcrustIcons
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Check
 import androidx.compose.runtime.Composable
 import com.takahashirinta.ncrust.ui.i18n.LocalStrings
 import androidx.compose.ui.Alignment
@@ -60,7 +59,7 @@ fun ThemeColorSelector(
                 ) {
                     if (isSelected) {
                         MetroIcon(
-                            imageVector = Icons.Default.Check,
+                            imageVector = NcrustIcons.Check,
                             contentDescription = null,
                             tint = checkColor,
                             size = 26.dp

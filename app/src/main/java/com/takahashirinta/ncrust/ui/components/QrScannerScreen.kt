@@ -17,8 +17,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Close
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -245,7 +243,7 @@ fun QrAuthorizeScreen(
             }
 
             MetroIcon(
-                Icons.Default.Close,
+                NcrustIcons.Close,
                 contentDescription = strings.close,
                 tint = Color.White,
                 size = 26.dp,

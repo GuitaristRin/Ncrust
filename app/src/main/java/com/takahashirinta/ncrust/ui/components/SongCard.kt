@@ -6,8 +6,6 @@ import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -211,7 +209,7 @@ fun PlayAllButton(
         contentAlignment = Alignment.Center
     ) {
         MetroIcon(
-            imageVector = Icons.Default.PlayArrow,
+            imageVector = NcrustIcons.PlaySolid,
             contentDescription = LocalStrings.current.playAllButton,
             tint = Color.Black,
             size = size * 0.55f

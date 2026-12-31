@@ -1,5 +1,6 @@
 package com.takahashirinta.ncrust.ui.player
 
+import com.takahashirinta.ncrust.ui.components.NcrustIcons
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateFloatAsState
@@ -14,10 +15,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.AllInclusive
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.DragHandle
 import androidx.compose.runtime.*
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
@@ -437,7 +434,7 @@ fun QueueView(
                                             contentAlignment = Alignment.Center
                                         ) {
                                             MetroIcon(
-                                                imageVector = Icons.Default.DragHandle,
+                                                imageVector = NcrustIcons.DragHandle,
                                                 contentDescription = null,
                                                 tint = LocalMetroColors.current.onSurfaceVariant,
                                                 size = 20.dp
@@ -452,7 +449,7 @@ fun QueueView(
                                         }
                                     ) {
                                         MetroIcon(
-                                            imageVector = Icons.Default.Close,
+                                            imageVector = NcrustIcons.Close,
                                             contentDescription = null,
                                             tint = LocalMetroColors.current.onSurfaceVariant,
                                             size = 20.dp
@@ -570,7 +567,7 @@ private fun InfinityPlaceholder(text: String) {
         verticalAlignment = Alignment.CenterVertically
     ) {
         MetroIcon(
-            imageVector = Icons.Default.AllInclusive,
+            imageVector = NcrustIcons.Infinity,
             contentDescription = null,
             tint = LocalMetroColors.current.primary,
             size = 20.dp

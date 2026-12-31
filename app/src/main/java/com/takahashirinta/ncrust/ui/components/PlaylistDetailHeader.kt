@@ -4,12 +4,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Checklist
-import androidx.compose.material.icons.filled.Edit
-import androidx.compose.material.icons.filled.LibraryAdd
-import androidx.compose.material.icons.filled.LibraryAddCheck
-import androidx.compose.material.icons.filled.MoreHoriz
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -84,21 +78,21 @@ fun PlaylistDetailHeader(
                 if (canSubscribe) MetroButton(
                     if (subscribed == true) s.playlists.subscribedLabel else s.playlists.subscribe, onToggleSubscribe,
                     Modifier.weight(1f, fill = false), enabled = !subscribing,
-                    leadingIcon = if (subscribed == true) Icons.Default.LibraryAddCheck else Icons.Default.LibraryAdd,
+                    leadingIcon = if (subscribed == true) NcrustIcons.Saved else NcrustIcons.Save,
                     contentPadding = pad, textStyle = type.caption
                 )
                 // 本人歌单进「编辑曲目」；别人的歌单同一位置只做选择（把歌加进自己的歌单）。
                 if (onEditTracks != null) MetroButton(
                     if (owned) s.playlists.editTracks else s.playlists.selectTracks, onEditTracks,
-                    Modifier.weight(1f, fill = false), leadingIcon = Icons.Default.Checklist,
+                    Modifier.weight(1f, fill = false), leadingIcon = NcrustIcons.Checklist,
                     contentPadding = pad, textStyle = type.caption
                 )
                 if (owned) {
                     MetroButton(s.playlists.editInfo, onEdit, Modifier.weight(1f, fill = false),
-                        leadingIcon = Icons.Default.Edit, contentPadding = pad, textStyle = type.caption)
+                        leadingIcon = NcrustIcons.Edit, contentPadding = pad, textStyle = type.caption)
                     Box {
                         MetroIconButton(onClick = { menu = true }) {
-                            MetroIcon(Icons.Default.MoreHoriz, contentDescription = s.playlists.manage, tint = colors.onBackground)
+                            MetroIcon(NcrustIcons.More, contentDescription = s.playlists.manage, tint = colors.onBackground)
                         }
                         MetroDropdownMenu(menu, { menu = false }, alignment = Alignment.BottomEnd) {
                             MetroDropdownMenuItem(s.playlists.delete, { menu = false; onDelete() })

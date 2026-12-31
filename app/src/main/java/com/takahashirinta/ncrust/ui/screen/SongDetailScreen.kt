@@ -1,11 +1,10 @@
 package com.takahashirinta.ncrust.ui.screen
 
+import com.takahashirinta.ncrust.ui.components.NcrustIcons
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -72,7 +71,7 @@ fun SongDetailScreen(songId: Long, onBack: () -> Unit) {
         }
 
         TopScrimIconButton(
-            icon = Icons.AutoMirrored.Filled.ArrowBack,
+            icon = NcrustIcons.Back,
             contentDescription = strings.back,
             onClick = onBack
         )
