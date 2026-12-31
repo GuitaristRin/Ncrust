@@ -13,8 +13,8 @@ Ncrust 在同一个仓库里发布多个平台，各平台**版本线独立**。
 
 | 平台 | 版本 | 所在班次 | 下载 | 日期 |
 |---|---|---|---|---|
-| Android（通用包） | 1.5.0 | [`CrateStack-20261210A`](https://github.com/GuitaristRin/Ncrust/releases/tag/CrateStack-20261210A) | [`ncrust-android-universal-1.5.0.apk`](https://github.com/GuitaristRin/Ncrust/releases/download/CrateStack-20261210A/ncrust-android-universal-1.5.0.apk) | 2026-12-10 |
-| Windows（UWP，x64） | 1.0.5 | [`CrateStack-20261210A`](https://github.com/GuitaristRin/Ncrust/releases/tag/CrateStack-20261210A) | [`.appinstaller`](https://github.com/GuitaristRin/Ncrust/releases/download/CrateStack-20261210A/ncrust-windows-x86_64-1.0.5.appinstaller) · [`.msix`](https://github.com/GuitaristRin/Ncrust/releases/download/CrateStack-20261210A/ncrust-windows-x86_64-1.0.5.msix) · [`.cer`](https://github.com/GuitaristRin/Ncrust/releases/download/CrateStack-20261210A/ncrust-windows-x86_64-1.0.5.cer) | 2026-12-10 |
+| Android（通用包） | 1.5.1 | [`CrateStack-20261231A`](https://github.com/GuitaristRin/Ncrust/releases/tag/CrateStack-20261231A) | [`ncrust-android-universal-1.5.1.apk`](https://github.com/GuitaristRin/Ncrust/releases/download/CrateStack-20261231A/ncrust-android-universal-1.5.1.apk) | 2026-12-31 |
+| Windows（UWP，x64） | 1.0.6 | [`CrateStack-20261231A`](https://github.com/GuitaristRin/Ncrust/releases/tag/CrateStack-20261231A) | [`.appinstaller`](https://github.com/GuitaristRin/Ncrust/releases/download/CrateStack-20261231A/ncrust-windows-x86_64-1.0.6.appinstaller) · [`.msix`](https://github.com/GuitaristRin/Ncrust/releases/download/CrateStack-20261231A/ncrust-windows-x86_64-1.0.6.msix) · [`.cer`](https://github.com/GuitaristRin/Ncrust/releases/download/CrateStack-20261231A/ncrust-windows-x86_64-1.0.6.cer) | 2026-12-31 |
 | Windows Phone（Lumia 950 等） | — | — | — | 计划中 |
 | Linux（x86_64，Wayland） | 0.1.0 | [`CrateStack-20261210A`](https://github.com/GuitaristRin/Ncrust/releases/tag/CrateStack-20261210A) | [`ncrust-linux-x86_64-0.1.0.tar.gz`](https://github.com/GuitaristRin/Ncrust/releases/download/CrateStack-20261210A/ncrust-linux-x86_64-0.1.0.tar.gz) · [AUR `ncrust-bin`](https://aur.archlinux.org/packages/ncrust-bin) | 2026-12-10 |
 | macOS | — | — | — | 计划中 |
@@ -31,7 +31,10 @@ Ncrust 在同一个仓库里发布多个平台，各平台**版本线独立**。
 > 与播放状态 / 缓冲诊断日志；签名证书与 1.0.4 相同（指纹 `DA20E89D234D8AD5381CBF71BED91D6F7AD9B26D`），
 > 已信任过旧证书的机器无需重新安装 `.cer`。Linux 只提供 x86_64 tar.gz。
 
-本表于 2026-12-17 按 GitHub Releases 核对：2026-12-10 班次 `isDraft=false`、`isPrerelease=false`，发布于 07:09:29 UTC。相同版本号的主干源码可能继续变化，具体功能以班次说明与发布资产为准。发布时更新本表。
+> 2026-12-31：班次 `CrateStack-20261231A` 已公开发布，装载 **Android 1.5.1** 与 **Windows 1.0.6**，并原样带上
+> Linux 0.1.0。两端签名证书与上一版相同，可直接覆盖升级。
+
+本表于 2026-12-31 按 GitHub Releases 核对：`CrateStack-20261231A` 为 `isDraft=false`、`isPrerelease=false`，发布于 10:42:26 UTC。相同版本号的主干源码可能继续变化，具体功能以班次说明与发布资产为准。发布时更新本表。
 
 ## 版本与班次
 
