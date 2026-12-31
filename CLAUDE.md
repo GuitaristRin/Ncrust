@@ -169,7 +169,7 @@ Under `com.takahashirinta.ncrust/`:
 | `ui/components/` | Reusable composables (`SongCard`, `DetailScaffold`, `SongMenuSheet`, `PlayAllDialog`, `QrLoginDialog`, `QrScannerScreen`, `ArtistSearchItem`, `BackgroundActivityDialog`) |
 | `ui/theme/` | `NcrustColors`, `NcrustTypography`, `ThemeManager`, `ThemeColorSelector`, `MarkdownText` |
 | `ui/i18n/` | Runtime i18n: `Strings` data class, per-language files, `LanguageManager` |
-| `ui/ResponsiveContent.kt` | 360dp (phone) / configurable (wide) max-width centre container |
+| `ui/ResponsiveContent.kt` | Full-width (phone) / configurable (wide) max-width container |
 | `ui/BottomOverlayInset.kt` | `BottomOverlayInsetDp` constant (144dp narrow / 64dp wide) |
 
 ### Kanesumi Library (external)
@@ -346,7 +346,7 @@ To add a locale: create `xx_XX.kt` with a `Strings(...)` and add a `LanguagePres
 - **6 theme colors** (`themeColorPresets`): 云杉 `#1DB954`, 钴蓝 `#3B82F6`, 绯红 `#EF4444`, 琥珀 `#F59E0B`, 堇紫 `#8B5CF6`, 素白 `#FFFFFF`.
 - **3 theme modes** (`ThemeMode`): `SYSTEM`, `DARK`, `LIGHT`. Dark base is OLED black `#000000`; light base is warm off-white `#F6F2E9`.
 - `NcrustTheme(primaryColor, isDark)` derives `NcrustColors`; `toMetroColors(isDark)` bridges them into Kanesumi `MetroColors` so `Ncrust*` and `Metro*` components stay visually consistent.
-- `ResponsiveContent`: `< 600dp` → centred `widthIn(max = 360.dp)`; `>= 600dp` with `maxWidth` → centred at that width; without → fills with 24dp horizontal padding.
+- `ResponsiveContent`: `< 600dp` → full width, so edge-flush covers really reach the edge; `>= 600dp` with `maxWidth` → centred at that width; without → fills with 24dp horizontal padding.
 - Wide screens (`windowWidthDp >= 600`) replace the bottom nav with a 200dp `MetroSidebar`; the content column gets `padding(start = 200.dp)`.
 - `BottomOverlayInsetDp` = **144dp** narrow (80 nav + 56 mini + 8 buffer) / **64dp** wide (56 mini + 8). All scrollable content must use it as `contentPadding`; **never** append a manual end-of-list `Spacer`.
 
@@ -355,7 +355,7 @@ To add a locale: create `xx_XX.kt` with a `Strings(...)` and add a `LanguagePres
 - **Kanesumi Design / height adaptation**: no rounded corners in the player; no spring/bounce. `LocalHeightClass` is provided across MainScreen's content tree from the same `contentHeightPx` as `collapsedOffsetY` (Regular ≥720dp, Compact ≥560dp, Tiny <560dp). Regular narrow-player covers stay full-width where space permits (384×896 keeps the original anchor); Compact / Tiny shrink and centre using measured content, top bar, controls and title heights. Measurements are read in layout / graphicsLayer, never per-frame composition. Compact uses compact controls; Tiny merges time / progress and moves panel toggles to the top bar. Lyrics typography is 32/42/20/26, 24/32/16/21, 20/27/14/18sp respectively.
 - **GPU zero-recomposition**: read animation values only inside `graphicsLayer`; never `animateFloatAsState` for the player card. High-frequency StateFlows are subscribed in leaf composables / `draw` scope, not in the parent.
 - **PlayerCard collapsed state**: LyricsView / QueueView / FullPlayerControls remain mounted; visibility is graphicsLayer alpha, input is threshold-gated. Below `progress = 0.01`, the position / progress flows feeding the hidden children are frozen; expansion resumes current values. Do not restore mount/dispose gating on expansion.
-- **Borderless list style**: `SongCard` LIST/COMPACT rows have `0dp` left padding (72dp cover flush to the edge); only the right keeps 16dp. `DetailScaffold` has no `TopAppBar` Surface — a floating back arrow (`MetroTopScrim`) overlays the content. Grid tiles use `spacedBy(2.dp)`. Home/Library use a 34sp page header instead of an app bar.
+- **Borderless list style**: `SongCard` LIST/COMPACT rows have `0dp` left padding (72dp cover flush to the edge); only the right keeps 16dp. `DetailScaffold` has no `TopAppBar` Surface — a floating back arrow (`MetroTopScrim`) overlays the content. Grid tiles use `spacedBy(2.dp)`. The four main tabs use `PageHeading` (46sp Light on Regular height, 34sp on Compact / Tiny) instead of an app bar. Library / artist categories use the Lumia-metric `PivotHeader` / `PagePivot` (24sp, left-aligned, no underline); search keeps `MetroTabRow` with `fittingTabStyle`. Home opens with the edge-to-edge `HomeMosaic` (daily songs + FM + first recommended playlist).
 - **Bottom overlay inset**: the mini bar (56dp) sits above the M3-era 80dp nav bar, drawn as a sibling overlay, so `Scaffold.innerPadding.bottom` does **not** reserve space for them. Use `BottomOverlayInsetDp` as `contentPadding`.
 - **System-bar compensation**: `collapsedOffsetY = contentHeightPx - sysNavPx - navBarHeightPx(56/0) - miniBarHeightPx(56) - sysStatusPx`. `sysStatusPx` cancels the `.statusBarsPadding()` applied inside `PlayerCard` to the mini-bar overlay. **Automotive (AAOS) caveat**: CarSystemUI does not deliver WindowInsets, so on `UI_MODE_TYPE_CAR` the content height comes from the measured root height (`rootHeightPx`), not `screenHeightDp`; phone/tablet keep `screenHeightDp` so car changes don't leak. Touch any of these values carefully.
 - **Search debounce**: 500 ms in `SearchViewModel` — do not remove.

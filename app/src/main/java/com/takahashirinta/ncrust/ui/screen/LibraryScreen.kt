@@ -43,12 +43,13 @@ import io.github.takahashirinta.kanesumi.controls.MetroProgressIndicator
 import com.takahashirinta.ncrust.ui.components.PlaylistCollectionContent
 import com.takahashirinta.ncrust.ui.components.PlaylistBatchDialog
 import com.takahashirinta.ncrust.ui.components.PlaylistConfirmDialog
-import io.github.takahashirinta.kanesumi.controls.MetroPivot
 import io.github.takahashirinta.kanesumi.core.theme.LocalMetroColors
 import io.github.takahashirinta.kanesumi.core.theme.LocalMetroTypography
 import io.github.takahashirinta.kanesumi.core.theme.MetroText
 import com.takahashirinta.ncrust.ui.components.PlayAllButton
 import com.takahashirinta.ncrust.ui.components.PlayAllDialog
+import com.takahashirinta.ncrust.ui.components.PageHeading
+import com.takahashirinta.ncrust.ui.components.PagePivot
 import com.takahashirinta.ncrust.ui.components.SongCard
 import com.takahashirinta.ncrust.ui.components.SongCardStyle
 import com.takahashirinta.ncrust.ui.components.SongMenuAction
@@ -268,28 +269,13 @@ fun LibraryScreen(
     ResponsiveContent {
         // 背景由 MainScreen 外层 Box 统一填充，此处不重复画一层
         Column(modifier = Modifier.fillMaxSize()) {
-            // Groove 风大字页头。
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    
-                    .padding(start = 16.dp, top = 20.dp, bottom = 8.dp)
-            ) {
-                MetroText(
-                    strings.tabLibrary,
-                    color = LocalMetroColors.current.onBackground,
-                    style = LocalMetroTypography.current.pageHeading,
-                )
-            }
-            Spacer(Modifier.height(4.dp))
+            PageHeading(strings.tabLibrary)
             if (sessionExpired) {
                 SessionExpiredBanner(onRelogin = onRelogin)
                 Spacer(Modifier.height(4.dp))
             }
-            // 轴（Pivot，Kanesumi 2026-12-09）：标题行 + 自带 pager 的横滑页。
-            // 取代原 TabRow + AnimatedContent：分类既要点标题，也能直接横滑切；指示条
-            // 随页偏移连续滑动（库内在绘制期读 pagerState，横滑不重组页面内容）。
-            MetroPivot(
+            // 轴（Pivot）：分类既能点标题，也能直接横滑切。
+            PagePivot(
                 titles = categories,
                 modifier = Modifier.weight(1f).fillMaxWidth(),
                 initialPage = selectedCategory,

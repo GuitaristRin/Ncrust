@@ -1,5 +1,6 @@
 package com.takahashirinta.ncrust.ui.screen
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.items
@@ -10,13 +11,13 @@ import androidx.compose.material.icons.filled.PlaylistPlay
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.painter.ColorPainter
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import com.takahashirinta.ncrust.cache.ContentCache
 import com.takahashirinta.ncrust.library.LibraryManager
@@ -25,12 +26,11 @@ import com.takahashirinta.ncrust.network.SongItem
 import com.takahashirinta.ncrust.network.model.*
 import com.takahashirinta.ncrust.network.CoverUrls
 import com.takahashirinta.ncrust.ui.components.DetailScaffold
+import com.takahashirinta.ncrust.ui.components.PivotHeader
 import com.takahashirinta.ncrust.ui.components.SongCard
 import com.takahashirinta.ncrust.ui.components.SongCardStyle
 import com.takahashirinta.ncrust.ui.components.SongMenuAction
 import com.takahashirinta.ncrust.ui.i18n.LocalStrings
-import io.github.takahashirinta.kanesumi.controls.MetroTabItem
-import io.github.takahashirinta.kanesumi.controls.MetroTabRow
 import io.github.takahashirinta.kanesumi.core.theme.LocalMetroColors
 import io.github.takahashirinta.kanesumi.core.theme.LocalMetroTypography
 import io.github.takahashirinta.kanesumi.core.theme.MetroText
@@ -135,31 +135,15 @@ fun ArtistDetailScreen(
         error = error,
         onRetry = { loadData(showLoader = true) },
         header = {
-            // 顶部 statusBar + 56dp 为浮层返回箭头让路（浮层箭头会盖在这块黑色上）。
-            Column(modifier = Modifier.statusBarsPadding()) {
-                Spacer(Modifier.height(56.dp))
-                Column(modifier = Modifier.padding(horizontal = 16.dp)) {
-                    MetroText(
-                        artist?.name ?: strings.unknownArtistName,
-                        color = LocalMetroColors.current.onBackground,
-                        style = TextStyle(fontSize = 32.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Normal)
-                    )
-                    Spacer(Modifier.height(6.dp))
-                    Row {
-                        artist?.albumSize?.let {
-                            MetroText(strings.artistAlbumCount(it), color = LocalMetroColors.current.onSurfaceVariant, style = TextStyle(fontSize = 14.sp))
-                            Spacer(Modifier.width(16.dp))
-                        }
-                        artist?.musicSize?.let { MetroText(strings.artistSongCount(it), color = LocalMetroColors.current.onSurfaceVariant, style = TextStyle(fontSize = 14.sp)) }
-                    }
-                }
-                Spacer(Modifier.height(20.dp))
-                MetroTabRow(
-                    items = listOf(MetroTabItem(strings.categoryAlbums), MetroTabItem(strings.categoryTracks)),
+            Column {
+                ArtistHero(artist)
+                Spacer(Modifier.height(8.dp))
+                PivotHeader(
+                    titles = listOf(strings.categoryAlbums, strings.categoryTracks),
                     selectedIndex = selectedTab,
                     onSelect = { index -> selectedTab = index }
                 )
-                Spacer(Modifier.height(12.dp))
+                Spacer(Modifier.height(8.dp))
             }
         },
         content = {
@@ -168,7 +152,7 @@ fun ArtistDetailScreen(
                     if (albums.isEmpty()) {
                         item {
                             Box(modifier = Modifier.fillMaxWidth().height(200.dp), contentAlignment = Alignment.Center) {
-                                MetroText(strings.noAlbums, color = LocalMetroColors.current.onSurfaceVariant, style = TextStyle(fontSize = 16.sp))
+                                MetroText(strings.noAlbums, color = LocalMetroColors.current.onSurfaceVariant, style = LocalMetroTypography.current.body)
                             }
                         }
                     } else {
@@ -188,7 +172,7 @@ fun ArtistDetailScreen(
                     if (hotSongs.isEmpty()) {
                         item {
                             Box(modifier = Modifier.fillMaxWidth().height(200.dp), contentAlignment = Alignment.Center) {
-                                MetroText(strings.noHotSongs, color = LocalMetroColors.current.onSurfaceVariant, style = TextStyle(fontSize = 16.sp))
+                                MetroText(strings.noHotSongs, color = LocalMetroColors.current.onSurfaceVariant, style = LocalMetroTypography.current.body)
                             }
                         }
                     } else {
@@ -218,6 +202,62 @@ fun ArtistDetailScreen(
             }
         }
     )
+}
+
+/**
+ * 歌手页头：出血照片，下缘渐隐到页面底色，名字压在渐隐区。
+ * 没有照片时退回纯文字页头，顶部让出浮层返回箭头及其渐隐。
+ */
+@Composable
+private fun ArtistHero(artist: ArtistDetail?) {
+    val strings = LocalStrings.current
+    val colors = LocalMetroColors.current
+    val type = LocalMetroTypography.current
+    val photo = artist?.picUrl?.takeIf { it.isNotBlank() }
+    val isWide = LocalConfiguration.current.screenWidthDp >= 600
+    Box(Modifier.fillMaxWidth()) {
+        if (photo != null) {
+            val frame = if (isWide) Modifier.fillMaxWidth().height(320.dp) else Modifier.fillMaxWidth().aspectRatio(1f)
+            AsyncImage(
+                model = CoverUrls.large(photo),
+                contentDescription = null,
+                placeholder = ColorPainter(colors.surfaceVariant),
+                modifier = frame,
+                contentScale = ContentScale.Crop
+            )
+            Box(
+                Modifier.matchParentSize().background(
+                    Brush.verticalGradient(
+                        0.4f to colors.background.copy(alpha = 0f),
+                        0.75f to colors.background.copy(alpha = 0.75f),
+                        1f to colors.background
+                    )
+                )
+            )
+        }
+        Column(
+            Modifier
+                .align(Alignment.BottomStart)
+                .padding(start = 16.dp, end = 16.dp, top = if (photo == null) 72.dp else 0.dp)
+        ) {
+            MetroText(
+                artist?.name ?: strings.unknownArtistName,
+                color = colors.onBackground,
+                style = type.header,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis
+            )
+            val facts = listOfNotNull(
+                artist?.albumSize?.let { strings.artistAlbumCount(it) },
+                artist?.musicSize?.let { strings.artistSongCount(it) }
+            )
+            if (facts.isNotEmpty()) MetroText(
+                facts.joinToString(" · "),
+                color = colors.onBackground,
+                style = type.caption
+            )
+        }
+    }
 }
 
 @Composable
