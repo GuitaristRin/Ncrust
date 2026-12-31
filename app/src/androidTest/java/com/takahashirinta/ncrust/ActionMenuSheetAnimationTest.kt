@@ -82,6 +82,14 @@ class ActionMenuSheetAnimationTest {
         compose.onNodeWithTag("action_menu_header").assertHeightIsAtLeast(115.dp)
     }
 
+    /** 抬头曾因「最小高度 + 子列 fillMaxHeight」撑满全屏，操作项被挤到 0 高、整张菜单不可用。 */
+    @Test
+    fun headerLeavesRoomSoActionsAreVisibleWithoutScrolling() {
+        render(actionCount = 3)
+        compose.onNodeWithText("动态操作 0").assertIsDisplayed()
+        compose.onNodeWithText("动态操作 2").assertIsDisplayed()
+    }
+
     @Test
     fun longActionListCanScrollToTheFinalAction() {
         render(actionCount = 16, short = true)

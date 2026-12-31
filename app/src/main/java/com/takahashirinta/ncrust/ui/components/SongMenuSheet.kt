@@ -115,7 +115,6 @@ private fun ActionMenuSheet(
                 }
                 Column(
                     modifier = Modifier
-                        .fillMaxHeight()
                         .weight(1f)
                         .padding(horizontal = 16.dp),
                     verticalArrangement = Arrangement.Center
