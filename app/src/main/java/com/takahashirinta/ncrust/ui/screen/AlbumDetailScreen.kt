@@ -10,7 +10,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.LibraryAdd
 import androidx.compose.material.icons.filled.PlaylistAdd
@@ -169,10 +169,11 @@ fun AlbumDetailScreen(
         content = {
             // 直接消费上面 remember(songs) 生成的 songItems，避免每次重组在 items 块内
             // 重新 new SongItem 破坏稳定性；补 key 让 Compose 按 id diff
-            items(songItems, key = { it.id }) { songItem ->
+            itemsIndexed(songItems, key = { _, item -> item.id }) { index, songItem ->
                 SongCard(
                     song = songItem,
                     style = SongCardStyle.COMPACT,
+                    trackNumber = index + 1,
                     onClick = { onSongClick(songItem) },
                     onShowMenu = {
                         onShowSongMenu(songItem, listOf(

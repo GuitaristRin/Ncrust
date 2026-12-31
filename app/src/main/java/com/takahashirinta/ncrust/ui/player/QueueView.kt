@@ -501,6 +501,8 @@ fun QueueView(
                     song = draggedSong,
                     style = SongCardStyle.COMPACT,
                     onClick = {},
+                    // 占住把手的位置，否则拿起时右侧的时长会横跳。
+                    actions = { Spacer(Modifier.width(32.dp)) },
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(horizontal = 16.dp)

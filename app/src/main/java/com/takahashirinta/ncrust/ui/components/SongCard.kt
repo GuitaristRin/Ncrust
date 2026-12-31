@@ -50,7 +50,9 @@ fun SongCard(
     isCurrentPlaying: Boolean = false,
     showCover: Boolean = true,
     // 叠加在封面上的绘制（如编辑态选中标记）；只作用于封面，不改变行布局。
-    coverModifier: Modifier = Modifier
+    coverModifier: Modifier = Modifier,
+    // 专辑曲目用：以序号列取代封面，并省去专辑名——整张专辑每行都一样，重复展示没有信息。
+    trackNumber: Int? = null
 ) {
     val strings = LocalStrings.current
     val artistStr = song.artists?.joinToString("/") { it.name } ?: strings.unknownArtist
@@ -76,7 +78,16 @@ fun SongCard(
                     .padding(vertical = 6.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                if (showCover) {
+                if (trackNumber != null) {
+                    MetroText(
+                        trackNumber.toString(),
+                        color = if (isCurrentPlaying) LocalMetroColors.current.primary else LocalMetroColors.current.onSurfaceVariant,
+                        style = LocalMetroTypography.current.body.copy(fontFeatureSettings = "tnum"),
+                        maxLines = 1,
+                        softWrap = false,
+                        modifier = Modifier.padding(start = 16.dp, end = 12.dp).widthIn(min = 28.dp)
+                    )
+                } else if (showCover) {
                     AsyncImage(
                         model = CoverUrls.small(song.album?.picUrl),
                         contentDescription = strings.coverDesc,
@@ -101,8 +112,7 @@ fun SongCard(
                     MetroText(
                         buildString {
                             append(artistStr)
-                            if (albumName.isNotEmpty()) append(" · $albumName")
-                            if (durationStr.isNotEmpty()) append("  $durationStr")
+                            if (albumName.isNotEmpty() && trackNumber == null) append(" · $albumName")
                         },
                         color = LocalMetroColors.current.onSurfaceVariant,
                         style = LocalMetroTypography.current.label,
@@ -110,6 +120,16 @@ fun SongCard(
                         overflow = TextOverflow.Ellipsis
                     )
                 }
+
+                // 时长独立成右侧等宽数字列：不再被长歌手名挤掉，扫读时也能上下对齐。
+                if (durationStr.isNotEmpty()) MetroText(
+                    durationStr,
+                    color = LocalMetroColors.current.onSurfaceVariant,
+                    style = LocalMetroTypography.current.label.copy(fontFeatureSettings = "tnum"),
+                    maxLines = 1,
+                    softWrap = false,
+                    modifier = Modifier.padding(start = 12.dp)
+                )
 
                 if (actions != null) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
