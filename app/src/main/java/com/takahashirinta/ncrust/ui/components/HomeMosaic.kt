@@ -51,7 +51,8 @@ fun HomeMosaic(tiles: List<HomeTile>, modifier: Modifier = Modifier) {
     BoxWithConstraints(modifier.fillMaxWidth()) {
         val small = minOf((maxWidth - TileGap * 2) / 3, MaxSmallTile)
         Row(
-            Modifier.fillMaxWidth().height(small * 2 + TileGap),
+            // 未登录时往往只剩私人 FM 一块：退成一行高，不让一块空色板占掉三分之一屏。
+            Modifier.fillMaxWidth().height(if (tiles.size == 1) small else small * 2 + TileGap),
             horizontalArrangement = Arrangement.spacedBy(TileGap)
         ) {
             MosaicTile(tiles.first(), large = true, Modifier.weight(1f).fillMaxHeight())
